@@ -42,7 +42,7 @@ th{font-size:12.5px;color:var(--muted);font-weight:600;border-bottom:1px solid v
 td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #calls tr[data-id]{cursor:pointer}#calls tr[data-id]:hover td{background:var(--soft2)}#calls tr.lite td{color:var(--muted)}
-.pr{display:inline-block;font-weight:600;font-size:12.5px;padding:0 7px;border-radius:3px;white-space:nowrap;border:1px solid var(--sky);color:var(--fg)}.pr+small{display:block;color:var(--muted);font-size:12px}
+.pr{display:inline-block;font-weight:600;font-size:12.5px;padding:0 7px;border-radius:3px;white-space:nowrap;border:1px solid var(--sky);color:var(--fg)}td>small{display:block;color:var(--muted);font-size:12px}
 span.mk{cursor:default}
 .tag{display:inline-block;font-weight:600;font-size:12.5px;padding:1px 8px;border-radius:3px;white-space:nowrap;color:#0a2540}
 .new{font-size:11.5px;font-weight:700;color:var(--ok);margin-left:6px}
@@ -87,13 +87,11 @@ window.DB = (() => {
 
 <div class="strip"><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
 
-<div id="cov"></div>
-
 <h2>Llamadas del día</h2>
 <p class="note">La más reciente arriba. Haz clic en una llamada evaluada para ver la evaluación y la transcripción.</p>
 <div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Min.</th><th>Academia</th><th>Prioridad</th><th>Tipo</th><th>Detalle</th><th>Pasos del guion</th></tr></thead><tbody id="calls"></tbody></table></div>
 
-<p class="note"><b>Prioridad</b>: el paso en que está la academia según la lista diaria de prioridades. «En la lista» = estaba en la hoja de prioridades de ese día; si no, la academia está en ese paso, pero no se pidió llamarla ese día. <b>Sin evaluar</b>: solo se evalúan las llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
+<p class="note"><b>Prioridad</b>: el paso que sigue para la academia según la etapa de su negocio en HubSpot (debajo, en gris). Setup → Pago: Confirmación de continuidad. Pre-setup → Setup: Setup agendado o Prueba gratis activa. Interesado → Pre-setup: de Con interés a Interés confirmado. No-show → Reagenda: Reunión agendada cuya última reunión fue un no-show. Conversación → Interesado: En conversación. <b>Sin evaluar</b>: solo se evalúan las llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
 <p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: aplaza sin día y hora, o la llamada termina sin siguiente paso. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
 </div>
 
@@ -139,8 +137,6 @@ function render() {
     ['Pasos del guion cumplidos', ap ? Math.round(100 * ok / ap) + '%' : '—', ap ? `${ok} de ${ap} pasos que aplican` : ''],
     ['Última llamada', last ? esc(last.hora) : '—', last ? esc(last.academia) : 'sin llamadas'],
   ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${s}</div></div>`).join('');
-  const cv = (info.lista || {})[REP];
-  $('cov').innerHTML = !full ? '' : '<h2>Lista de prioridades del día</h2>' + (cv ? `<div class="tw"><table class="stack"><thead><tr><th>Paso</th><th>En la lista de ${esc(REP)}</th><th>Llamadas ese día</th><th>Contestaron</th></tr></thead><tbody>${PRIO.filter(([k]) => cv[k]).map(([k, l]) => `<tr><td><span class="pr">${l}</span></td><td>${cv[k][0]}</td><td>${cv[k][1]} de ${cv[k][0]}</td><td>${cv[k][2]}</td></tr>`).join('')}</tbody></table></div><p class="note">Cuenta academias, no llamadas, sin importar qué representante llamó. No ve WhatsApp, llamadas fuera de HubSpot ni academias sin negocio en HubSpot.</p>` : `<p class="note">${Object.keys(info.lista || {}).length ? `${esc(REP)} no tiene academias en la lista de este día.` : 'Todavía no hay lista de prioridades de este día.'}</p>`);
   // day strip 8:00–20:00, widened if a call falls outside
   const mins = rows.map((r) => mxMin(r.ts));
   const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
@@ -153,7 +149,7 @@ function render() {
   $('legend').innerHTML = [...TYPES, ...(full && SHOW === 'todas' ? LITE.filter(([k]) => k !== 'sin_evaluar' || cnt(k)) : [])].map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
   $('calls').innerHTML = n ? rows.map((r) => { const t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' }, fresh = r.evaluado && Date.now() - new Date(r.evaluado) < 15 * 60000;
     const pc = r.aplica ? r.cumple / r.aplica : null;
-    return `<tr ${graded(r) ? `tabindex="0" data-id="${esc(r._id)}"` : 'class="lite"'}><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td>${r.prioridad ? `<span class="pr">${P[r.prioridad]}</span>${r.en_lista ? '<small>En la lista</small>' : ''}` : ''}</td><td><span class="tag" style="background:${t.c}${DARK.includes(r.tipo) ? ';color:#fff' : ''}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
+    return `<tr ${graded(r) ? `tabindex="0" data-id="${esc(r._id)}"` : 'class="lite"'}><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td>${r.prioridad ? `<span class="pr">${P[r.prioridad]}</span>` : ''}${r.etapa ? `<small>${esc(r.etapa)}</small>` : ''}</td><td><span class="tag" style="background:${t.c}${DARK.includes(r.tipo) ? ';color:#fff' : ''}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
     : `<tr><td colspan="7" class="empty">${db ? (mine.length ? 'Ninguna llamada con estos filtros.' : `Todavía no hay llamadas de ${esc(REP)} para este día.`) : 'Cargando…'}</td></tr>`;
   status();
 }
@@ -167,7 +163,7 @@ function openCall(id) {
   const r = ROWS.find((x) => x._id === id); if (!r || !graded(r)) return;
   if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
   const t = T[r.tipo] || { l: r.tipo };
-  const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ...(r.prioridad ? [['Prioridad', P[r.prioridad] + (r.en_lista ? ' · en la lista de ese día' : '')]] : []), ['Ruta en el guion', r.ruta],
+  const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ...(r.prioridad ? [['Prioridad', P[r.prioridad]]] : []), ...(r.etapa ? [['Etapa en HubSpot', r.etapa]] : []), ['Ruta en el guion', r.ruta],
     ['Descripción', r.descripcion], ['Pasos del guion cumplidos', r.aplica ? `${r.cumple} de ${r.aplica}` : '—'], ['Veredicto', `<b>${esc(r.veredicto)}</b>`, 1], ...(r.frase ? [['Frase del guion para ese momento', `«${r.frase}»`]] : [])];
   $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Llamada · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
   <h3>Resumen</h3><table class="kv"><tbody>${kv.map(([k, v, raw]) => `<tr><td>${k}</td><td>${raw ? v : esc(v)}</td></tr>`).join('')}</tbody></table>
