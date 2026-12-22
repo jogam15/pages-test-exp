@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>[Experimento Neon] Evaluación de llamadas</title>
+<meta name="claude:search" content="Tablero de evaluación de llamadas de ventas: cada llamada contestada del día, su tipo (rechazo, reunión, cambio de horario), los pasos del guion telefónico cumplidos y la transcripción a dos columnas. Se actualiza solo conforme se evalúan llamadas. Fondo azul marino, línea del día con cada llamada.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sales-floor operations sheet; plain, exact, Spanish
+   IDEA: a call log for the day, like the dialer's own history, each line graded against the script
+   PICTURE: the day strip, 8:00 to 20:00, one mark per call coloured by type
+   COLOUR and TYPE: the Fn-2 navy skin (deep-sea ground, sky, pink below goal, green met); Hanken Grotesk
+   LAYOUT: title + day picker, key figures, day strip with type counts, call table; detail in a full panel */
+:root{color-scheme:dark;--bg:#0a2540;--soft:#0f2f50;--soft2:#163a60;--fg:#f1f6fb;--muted:#9fb6cc;--line:#244a6e;--sky:#8fd3ff;--bad:#ff5c8a;--ok:#5fe0a4;--warn:#ffb86b}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+h1{font-weight:300;font-size:clamp(28px,4vw,44px);line-height:1.05;margin:6px 0 4px;text-wrap:balance}
+h2{font-weight:600;font-size:20px;margin:30px 0 8px}
+h3{font-weight:600;font-size:16px;margin:22px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sub,.note{color:var(--muted);font-size:13px}.sub{margin:4px 0 16px}
+select,button{font:600 15px "Hanken Grotesk",sans-serif;background:var(--soft);color:var(--fg);border:1px solid var(--line);min-height:44px;padding:8px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.live{display:inline-flex;align-items:center;gap:6px}.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}.dot.on{background:var(--ok);animation:p 2s infinite}
+@keyframes p{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dot.on{animation:none}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--soft);border:1px solid var(--line);padding:10px 14px}.kpi .l{font-size:13px;color:var(--muted)}
+.kpi .v{font-weight:300;font-size:clamp(28px,4vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}.kpi .n{font-size:12.5px;color:var(--muted)}
+.strip{background:var(--soft);border:1px solid var(--line);padding:14px 14px 8px;margin-top:14px}
+.track{position:relative;height:64px;border-bottom:1px solid var(--line)}
+.mk{position:absolute;bottom:0;min-width:7px;border:0;padding:0;min-height:0;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px var(--soft)}
+.ticks{position:relative;height:20px;font-size:12px;color:var(--muted)}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px}.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sw{width:11px;height:11px;border-radius:2px;display:inline-block}
+.tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12.5px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#calls tr{cursor:pointer}#calls tr:hover td{background:var(--soft2)}
+.tag{display:inline-block;font-weight:600;font-size:12.5px;padding:1px 8px;border-radius:3px;white-space:nowrap;color:#0a2540}
+.new{font-size:11.5px;font-weight:700;color:var(--ok);margin-left:6px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--muted)}
+.empty{padding:28px 8px;color:var(--muted);text-align:center}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;z-index:10;overflow:auto}.dlg[hidden]{display:none}
+.panel{background:var(--bg);border:1px solid var(--line);width:100%;max-width:960px;padding:18px 20px 28px}
+.phead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.phead h2{margin:0;font-size:24px;font-weight:300}
+.kv td:first-child{color:var(--muted);width:30%;font-size:13.5px}.kv td{border-bottom:1px solid var(--soft2)}
+.res{font-weight:600;white-space:nowrap}.r-cumple{color:var(--ok)}.r-parcial{color:var(--warn)}.r-no_cumple{color:var(--bad)}.r-no_aplica{color:var(--muted)}
+.flag{background:#3a3418;border-left:3px solid var(--warn);padding:8px 12px;font-size:13.5px;margin:8px 0}
+.chat{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.b{max-width:78%;padding:6px 12px;border-radius:8px;font-size:14.5px}.b small{display:block;color:var(--muted);font-size:12px}
+.b.r{align-self:flex-start;background:#173f69}.b.p{align-self:flex-end;background:#2a3d52}
+.who{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.b{max-width:92%}.panel{padding:14px}.dlg{padding:0}}
+</style><script>
+/* Static stand-in for claude.use('db'): same documents as the live page's db, read once from data.json. */
+window.claude = { use: () => fetch('data.json', { cache: 'no-store' }).then((r) => r.json()).then((D) => {
+  const snap = (id, v) => ({ id, exists: v != null, data: () => v });
+  const meta = { metadata: { fromCache: false } };
+  const doc = (p) => { const [c, id] = p.split('/'); const v = (D[c] || {})[id];
+    return { get: () => Promise.resolve(snap(id, v)), onSnapshot: (cb) => { cb(snap(id, v)); return () => {}; } }; };
+  const coll = (c, flt) => ({
+    where: (f, op, val) => coll(c, (d) => d[f] === val),
+    onSnapshot: (cb) => { const docs = Object.entries(D[c] || {}).filter(([, d]) => !flt || flt(d)).map(([id, d]) => snap(id, d));
+      cb({ docs, ...meta }); return () => {}; } });
+  return { doc, collection: (c) => coll(c) };
+}) };
+</script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body><div style="background:#f5c542;color:#1b1b1b;padding:8px 16px;font:600 14px system-ui">Experimento — calificaciones de Gemini Neon (medium) sobre las llamadas del 16 y 17 de dic (guion v22). No es el tablero en vivo; las calificaciones oficiales son las de Opus.</div><div class="w">
+<div class="top"><div><h1 id="title">Evaluación de llamadas</h1>
+<p class="sub">Guion telefónico v22 (desde el 14 dic; antes, v16) · Llamadas contestadas en HubSpot · Hora de Ciudad de México · Evaluación automática, uso interno</p></div>
+<label class="note">Día <select id="day" aria-label="Día"></select></label></div>
+<p class="note live"><span class="dot" id="dot"></span><span id="status">Conectando…</span></p>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="strip"><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
+
+<h2>Llamadas del día</h2>
+<p class="note">La más reciente arriba. Haz clic en una llamada para ver la evaluación y la transcripción.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Min.</th><th>Academia</th><th>Tipo</th><th>Detalle</th><th>Pasos del guion</th></tr></thead><tbody id="calls"></tbody></table></div>
+
+<p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: aplaza sin día y hora, o la llamada termina sin siguiente paso. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
+</div>
+
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="d-title"><div class="panel" id="panel"></div></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPES = [
+  ['rechazo_firme','Rechazo firme','#ff5c8a'], ['rechazo_suave','Rechazo suave','#ffb86b'], ['solo_horario','Cambio de horario','#c9b8ff'],
+  ['interes_con_paso','Interés con siguiente paso','#8fd3ff'], ['reunion','Reunión agendada','#5fe0a4'], ['recepcion','Recepción','#8aa3bd'],
+  ['cliente','Cliente','#e8eef5'], ['cortada','Se cortó','#4f7092']];
+const T = Object.fromEntries(TYPES.map(([k, l, c]) => [k, { l, c }]));
+const RES = { cumple: 'Cumple', parcial: 'Parcial', no_cumple: 'No cumple', no_aplica: 'No aplica' };
+const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const dayLabel = (f) => { const [y, m, d] = f.split('-').map(Number); const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); return `${DIAS[w]} ${d} de ${MES[m - 1]}`; };
+const mmss = (s) => s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mxMin = (ts) => { const d = new Date(new Date(ts).getTime() - 6 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; };
+const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `el ${dayLabel(new Date(new Date(iso) - 6 * 3600e3).toISOString().slice(0, 10))}`; };
+let db = null, DAY = null, ROWS = [], unsub = null, timer = null, EST = null;
+
+function render() {
+  const rows = [...ROWS].sort((a, b) => b.ts.localeCompare(a.ts));
+  const n = rows.length, cnt = (k) => rows.filter((r) => r.tipo === k).length;
+  const ok = rows.reduce((t, r) => t + (r.cumple || 0), 0), ap = rows.reduce((t, r) => t + (r.aplica || 0), 0);
+  const last = rows[0];
+  $('kpis').innerHTML = [
+    ['Llamadas evaluadas', n, DAY ? dayLabel(DAY) : ''],
+    ['Reuniones agendadas', cnt('reunion'), n ? Math.round(100 * cnt('reunion') / n) + '% de las llamadas' : ''],
+    ['Rechazos', cnt('rechazo_firme') + cnt('rechazo_suave'), `${cnt('rechazo_firme')} firmes · ${cnt('rechazo_suave')} suaves`],
+    ['Pasos del guion cumplidos', ap ? Math.round(100 * ok / ap) + '%' : '—', ap ? `${ok} de ${ap} pasos que aplican` : ''],
+    ['Última llamada', last ? esc(last.hora) : '—', last ? esc(last.academia) : 'sin llamadas'],
+  ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${s}</div></div>`).join('');
+  // day strip 8:00–20:00, widened if a call falls outside
+  const mins = rows.map((r) => mxMin(r.ts));
+  const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
+  const maxS = Math.max(60, ...rows.map((r) => r.seg || 0));
+  $('track').innerHTML = rows.map((r) => { const m = mxMin(r.ts), t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' };
+    return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0)}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
+  const tw = $('track').clientWidth || 800, step = Math.max(1, Math.ceil((span / 60) / (tw / 70)));
+  let tk = ''; for (let h = a / 60; h <= z / 60; h += step) tk += `<span style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%">${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}</span>`;
+  $('ticks').innerHTML = tk;
+  $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
+  $('calls').innerHTML = n ? rows.map((r) => { const t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' }, fresh = r.evaluado && Date.now() - new Date(r.evaluado) < 15 * 60000;
+    const pc = r.aplica ? r.cumple / r.aplica : null;
+    return `<tr tabindex="0" data-id="${esc(r._id)}"><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td><span class="tag" style="background:${t.c}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
+    : `<tr><td colspan="6" class="empty">${db ? 'Todavía no hay llamadas evaluadas para este día.' : 'Cargando…'}</td></tr>`;
+  status();
+}
+function status() {
+  const s = $('status'), d = $('dot');
+  if (!db) return;
+  d.classList.toggle('on', !!EST);
+  s.textContent = 'Copia estática, generada el 22/12/2026 03:39 (hora de Toronto) · calificaciones de Gemini Neon (medium)';
+}
+function openCall(id) {
+  const r = ROWS.find((x) => x._id === id); if (!r) return;
+  const t = T[r.tipo] || { l: r.tipo };
+  const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ['Ruta en el guion', r.ruta],
+    ['Descripción', r.descripcion], ['Pasos del guion cumplidos', r.aplica ? `${r.cumple} de ${r.aplica}` : '—'], ['Veredicto', `<b>${esc(r.veredicto)}</b>`, 1], ...(r.frase ? [['Frase del guion para ese momento', `«${r.frase}»`]] : [])];
+  $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Llamada · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
+  <h3>Resumen</h3><table class="kv"><tbody>${kv.map(([k, v, raw]) => `<tr><td>${k}</td><td>${raw ? v : esc(v)}</td></tr>`).join('')}</tbody></table>
+  <h3>Evaluación contra el guion ${esc(r.guion||'v16')}</h3><div class="tw"><table class="stack"><thead><tr><th>Paso</th><th>Lo que dice el guion</th><th>Lo que hizo ${esc(r.rep)}</th><th>Min.</th><th>Resultado</th></tr></thead><tbody>
+  ${(r.pasos || []).map((p) => `<tr><td>${esc(p.paso)}</td><td>${esc(p.guion)}</td><td>${esc(p.hizo)}</td><td class="num">${p.t == null ? '—' : mmss(p.t)}</td><td class="res r-${esc(p.resultado)}">${esc(RES[p.resultado] || p.resultado)}</td></tr>`).join('')}</tbody></table></div>
+  <h3>Transcripción</h3><div class="who"><span>${esc(r.rep)}</span><span>Prospecto</span></div><div class="chat" id="chat"><p class="note">Cargando transcripción…</p></div>
+  <p class="note">Transcripción automática, un canal por persona; puede contener errores. Si ambos hablan a la vez, el orden puede no ser exacto. Las líneas de la representante pueden incluir comentarios a un colega fuera de la llamada. Nombres de personas reemplazados por [nombre].</p>`;
+  $('dlg').hidden = false; document.body.style.overflow = 'hidden'; $('close').focus();
+  if (location.hash !== '#c' + id) history.replaceState(null, '', '#c' + id);
+  db.doc('transcripciones/' + id).get().then((s) => {
+    const tu = s.exists ? s.data().turnos || [] : [];
+    $('chat').innerHTML = tu.length ? tu.map((x) => `<div class="b ${x.q === 'r' ? 'r' : 'p'}"><small>${mmss(x.t)}</small>${esc(x.x)}</div>`).join('') : '<p class="note">Sin transcripción guardada.</p>';
+  }, () => { $('chat').innerHTML = '<p class="note">No se pudo cargar la transcripción.</p>'; });
+}
+function closeCall() { $('dlg').hidden = true; document.body.style.overflow = ''; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+function watchDay(f) {
+  if (unsub) unsub(); DAY = f; ROWS = []; render(); clearTimeout(timer);
+  timer = setTimeout(() => { $('status').textContent = 'No se pueden leer los datos todavía; puede estar desactualizado.'; }, 10000);
+  unsub = db.collection('llamadas').where('fecha', '==', f).onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    ROWS = snap.docs.map((d) => ({ ...d.data(), _id: d.id })); render();
+    const h = location.hash.slice(2); if (h && $('dlg').hidden && ROWS.some((r) => r._id === h)) openCall(h);
+  }, () => { clearTimeout(timer); $('status').textContent = 'Se perdió la conexión con los datos. Recarga la página.'; });
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-id]'); if (el) return openCall(el.dataset.id);
+  if (e.target.id === 'close' || e.target.id === 'dlg') closeCall();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('dlg').hidden) closeCall();
+  if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openCall(e.target.dataset.id);
+});
+$('day').addEventListener('change', (e) => watchDay(e.target.value));
+const ro = new ResizeObserver(() => { if (ROWS.length) render(); }); ro.observe($('track'));
+setInterval(status, 30000);
+render();
+claude.use('db').then((d) => {
+  db = d;
+  if (!db) { $('status').textContent = 'Inicia sesión en claude.ai para ver las llamadas.'; return; }
+  db.doc('estado/general').onSnapshot((s) => { EST = s.exists ? s.data() : null; status(); }, () => {});
+  db.collection('dias').onSnapshot((snap) => {
+    const today = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
+    const days = [...new Set(snap.docs.map((d) => d.id))].sort().reverse(), sel = $('day'), cur = DAY || days[0];
+    sel.innerHTML = days.map((f) => `<option value="${esc(f)}"${f === cur ? ' selected' : ''}>${esc(dayLabel(f))}</option>`).join('');
+    if (!days.length) { $('calls').innerHTML = '<tr><td colspan="6" class="empty">Todavía no hay días con llamadas evaluadas.</td></tr>'; status(); return; }
+    if (!DAY) watchDay(cur);
+  }, () => { $('status').textContent = 'Se perdió la conexión con los datos. Recarga la página.'; });
+});
+}
+</script>
+</body>
+</html>
