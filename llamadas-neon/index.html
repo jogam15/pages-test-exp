@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>[Experimento Neon] Evaluación de llamadas</title>
+<title>Evaluación de llamadas</title>
 <meta name="claude:search" content="Tablero de evaluación de llamadas de ventas: cada llamada contestada del día, su tipo (rechazo, reunión, cambio de horario), los pasos del guion telefónico cumplidos y la transcripción a dos columnas. Se actualiza solo conforme se evalúan llamadas. Fondo azul marino, línea del día con cada llamada.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -58,24 +58,27 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .who{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.b{max-width:92%}.panel{padding:14px}.dlg{padding:0}}
 </style><script>
-/* Static stand-in for claude.use('db'): same documents as the live page's db, read once from data.json. */
-window.claude = { use: () => fetch('data.json', { cache: 'no-store' }).then((r) => r.json()).then((D) => {
+/* Data: data.json next to this page, re-read every minute. Same calls as a small document db: doc(), collection(). */
+window.DB = (() => {
+  let D = null, raw = ''; const subs = new Set();
   const snap = (id, v) => ({ id, exists: v != null, data: () => v });
-  const meta = { metadata: { fromCache: false } };
-  const doc = (p) => { const [c, id] = p.split('/'); const v = (D[c] || {})[id];
-    return { get: () => Promise.resolve(snap(id, v)), onSnapshot: (cb) => { cb(snap(id, v)); return () => {}; } }; };
-  const coll = (c, flt) => ({
-    where: (f, op, val) => coll(c, (d) => d[f] === val),
-    onSnapshot: (cb) => { const docs = Object.entries(D[c] || {}).filter(([, d]) => !flt || flt(d)).map(([id, d]) => snap(id, d));
-      cb({ docs, ...meta }); return () => {}; } });
-  return { doc, collection: (c) => coll(c) };
-}) };
+  const load = () => fetch('data.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then((t) => { if (t !== raw) { raw = t; D = JSON.parse(t); for (const f of [...subs]) f(); } });
+  const sub = (f) => { subs.add(f); f(); return () => subs.delete(f); };
+  const doc = (p) => { const [c, id] = p.split('/'), get = () => snap(id, (D[c] || {})[id]);
+    return { get: () => Promise.resolve(get()), onSnapshot: (cb) => sub(() => cb(get())) }; };
+  const coll = (c, flt) => ({ where: (f, op, val) => coll(c, (d) => d[f] === val),
+    onSnapshot: (cb) => sub(() => cb({ metadata: { fromCache: false }, docs: Object.entries(D[c] || {}).filter(([, d]) => !flt || flt(d)).map(([id, d]) => snap(id, d)) })) });
+  setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load().catch(() => {}); });
+  return { ready: () => load().then(() => ({ doc, collection: (c) => coll(c) })) };
+})();
 </script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
-<body><div style="background:#f5c542;color:#1b1b1b;padding:8px 16px;font:600 14px system-ui">Experimento — calificaciones de Gemini Neon (medium) sobre las llamadas del 16 y 17 de dic (guion v22). No es el tablero en vivo; las calificaciones oficiales son las de Opus.</div><div class="w">
+<body><div class="w">
 <div class="top"><div><h1 id="title">Evaluación de llamadas</h1>
-<p class="sub">Guion telefónico v22 (desde el 14 dic; antes, v16) · Llamadas contestadas en HubSpot · Hora de Ciudad de México · Evaluación automática, uso interno</p></div>
-<label class="note">Día <select id="day" aria-label="Día"></select></label></div>
+<p class="sub">Guion telefónico v22 (desde el 14 dic; antes, v16) · Llamadas contestadas en HubSpot · Hora de Ciudad de México · Evaluación automática con Gemini Neon</p></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap"><label class="note">Representante <select id="rep" aria-label="Representante"></select></label><label class="note">Día <select id="day" aria-label="Día"></select></label></div></div>
 <p class="note live"><span class="dot" id="dot"></span><span id="status">Conectando…</span></p>
 
 <div class="kpis" id="kpis"></div>
@@ -107,10 +110,12 @@ const dayLabel = (f) => { const [y, m, d] = f.split('-').map(Number); const w = 
 const mmss = (s) => s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const mxMin = (ts) => { const d = new Date(new Date(ts).getTime() - 6 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; };
 const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `el ${dayLabel(new Date(new Date(iso) - 6 * 3600e3).toISOString().slice(0, 10))}`; };
-let db = null, DAY = null, ROWS = [], unsub = null, timer = null, EST = null;
+let db = null, DAY = null, REPS = ['Daniela', 'Antonio'], REP = REPS.find((x) => x === new URLSearchParams(location.search).get('rep')) || REPS[0], ROWS = [], unsub = null, timer = null, EST = null;
 
 function render() {
-  const rows = [...ROWS].sort((a, b) => b.ts.localeCompare(a.ts));
+  $('rep').innerHTML = REPS.map((x) => `<option${x === REP ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  $('title').textContent = 'Evaluación de llamadas · ' + REP;
+  const rows = ROWS.filter((r) => r.rep === REP).sort((a, b) => b.ts.localeCompare(a.ts));
   const n = rows.length, cnt = (k) => rows.filter((r) => r.tipo === k).length;
   const ok = rows.reduce((t, r) => t + (r.cumple || 0), 0), ap = rows.reduce((t, r) => t + (r.aplica || 0), 0);
   const last = rows[0];
@@ -134,17 +139,18 @@ function render() {
   $('calls').innerHTML = n ? rows.map((r) => { const t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' }, fresh = r.evaluado && Date.now() - new Date(r.evaluado) < 15 * 60000;
     const pc = r.aplica ? r.cumple / r.aplica : null;
     return `<tr tabindex="0" data-id="${esc(r._id)}"><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td><span class="tag" style="background:${t.c}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
-    : `<tr><td colspan="6" class="empty">${db ? 'Todavía no hay llamadas evaluadas para este día.' : 'Cargando…'}</td></tr>`;
+    : `<tr><td colspan="6" class="empty">${db ? `Todavía no hay llamadas evaluadas de ${esc(REP)} para este día.` : 'Cargando…'}</td></tr>`;
   status();
 }
 function status() {
   const s = $('status'), d = $('dot');
   if (!db) return;
   d.classList.toggle('on', !!EST);
-  s.textContent = 'Copia estática, generada el 22/12/2026 03:39 (hora de Toronto) · calificaciones de Gemini Neon (medium)';
+  s.textContent = EST ? `En vivo · última actualización ${ago(EST.revisado)}${EST.nota ? ' · ' + EST.nota : ''}` : 'En vivo';
 }
 function openCall(id) {
   const r = ROWS.find((x) => x._id === id); if (!r) return;
+  if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
   const t = T[r.tipo] || { l: r.tipo };
   const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ['Ruta en el guion', r.ruta],
     ['Descripción', r.descripcion], ['Pasos del guion cumplidos', r.aplica ? `${r.cumple} de ${r.aplica}` : '—'], ['Veredicto', `<b>${esc(r.veredicto)}</b>`, 1], ...(r.frase ? [['Frase del guion para ese momento', `«${r.frase}»`]] : [])];
@@ -153,7 +159,7 @@ function openCall(id) {
   <h3>Evaluación contra el guion ${esc(r.guion||'v16')}</h3><div class="tw"><table class="stack"><thead><tr><th>Paso</th><th>Lo que dice el guion</th><th>Lo que hizo ${esc(r.rep)}</th><th>Min.</th><th>Resultado</th></tr></thead><tbody>
   ${(r.pasos || []).map((p) => `<tr><td>${esc(p.paso)}</td><td>${esc(p.guion)}</td><td>${esc(p.hizo)}</td><td class="num">${p.t == null ? '—' : mmss(p.t)}</td><td class="res r-${esc(p.resultado)}">${esc(RES[p.resultado] || p.resultado)}</td></tr>`).join('')}</tbody></table></div>
   <h3>Transcripción</h3><div class="who"><span>${esc(r.rep)}</span><span>Prospecto</span></div><div class="chat" id="chat"><p class="note">Cargando transcripción…</p></div>
-  <p class="note">Transcripción automática, un canal por persona; puede contener errores. Si ambos hablan a la vez, el orden puede no ser exacto. Las líneas de la representante pueden incluir comentarios a un colega fuera de la llamada. Nombres de personas reemplazados por [nombre].</p>`;
+  <p class="note">Transcripción automática, un canal por persona; puede contener errores. Si ambos hablan a la vez, el orden puede no ser exacto. Las líneas de quien llama pueden incluir comentarios a un colega fuera de la llamada. Nombres de personas reemplazados por [nombre].</p>`;
   $('dlg').hidden = false; document.body.style.overflow = 'hidden'; $('close').focus();
   if (location.hash !== '#c' + id) history.replaceState(null, '', '#c' + id);
   db.doc('transcripciones/' + id).get().then((s) => {
@@ -179,22 +185,22 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('dlg').hidden) closeCall();
   if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openCall(e.target.dataset.id);
 });
+$('rep').addEventListener('change', (e) => { REP = e.target.value; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP)); render(); });
 $('day').addEventListener('change', (e) => watchDay(e.target.value));
 const ro = new ResizeObserver(() => { if (ROWS.length) render(); }); ro.observe($('track'));
 setInterval(status, 30000);
 render();
-claude.use('db').then((d) => {
+DB.ready().then((d) => {
   db = d;
-  if (!db) { $('status').textContent = 'Inicia sesión en claude.ai para ver las llamadas.'; return; }
   db.doc('estado/general').onSnapshot((s) => { EST = s.exists ? s.data() : null; status(); }, () => {});
   db.collection('dias').onSnapshot((snap) => {
     const today = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
-    const days = [...new Set(snap.docs.map((d) => d.id))].sort().reverse(), sel = $('day'), cur = DAY || days[0];
+    const days = [...new Set([today, ...snap.docs.map((d) => d.id)])].sort().reverse(), sel = $('day'), cur = DAY || days[0];
     sel.innerHTML = days.map((f) => `<option value="${esc(f)}"${f === cur ? ' selected' : ''}>${esc(dayLabel(f))}</option>`).join('');
     if (!days.length) { $('calls').innerHTML = '<tr><td colspan="6" class="empty">Todavía no hay días con llamadas evaluadas.</td></tr>'; status(); return; }
     if (!DAY) watchDay(cur);
   }, () => { $('status').textContent = 'Se perdió la conexión con los datos. Recarga la página.'; });
-});
+}, () => { $('status').textContent = 'No se pudieron leer los datos. Recarga la página.'; });
 }
 </script>
 </body>
