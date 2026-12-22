@@ -120,8 +120,8 @@ function render() {
   $('rep').innerHTML = REPS.map((x) => `<option${x === REP ? ' selected' : ''}>${esc(x)}</option>`).join('');
   $('title').textContent = 'Evaluación de llamadas · ' + REP;
   const mine = ROWS.filter((r) => r.rep === REP);
-  const hit = (r, k) => k === 'todas' || (k === 'ninguna' ? !r.prioridad : r.prioridad === k);
-  $('prio').innerHTML = [['todas', 'Todas'], ...PRIO, ['ninguna', 'Fuera de estos pasos']].map(([k, l]) => `<option value="${k}"${k === PF ? ' selected' : ''}>${l} (${mine.filter((r) => hit(r, k)).length})</option>`).join('');
+  const hit = (r, k) => k === 'todas' || r.prioridad === k;
+  $('prio').innerHTML = [['todas', 'Todas'], ...PRIO.slice(0, 2)].map(([k, l]) => `<option value="${k}"${k === PF ? ' selected' : ''}>${l} (${mine.filter((r) => hit(r, k)).length})</option>`).join('');
   const rows = mine.filter((r) => hit(r, PF)).sort((a, b) => b.ts.localeCompare(a.ts));
   const n = rows.length, cnt = (k) => rows.filter((r) => r.tipo === k).length;
   const ok = rows.reduce((t, r) => t + (r.cumple || 0), 0), ap = rows.reduce((t, r) => t + (r.aplica || 0), 0);
