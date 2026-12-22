@@ -29,7 +29,7 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 @keyframes p{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dot.on{animation:none}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .kpi{background:var(--soft);border:1px solid var(--line);padding:10px 14px}.kpi .l{font-size:13px;color:var(--muted)}
-.kpi .v{font-weight:300;font-size:clamp(28px,4vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}.kpi .n{font-size:12.5px;color:var(--muted)}
+.kpi .v{font-weight:300;white-space:nowrap;font-size:clamp(26px,2.6vw,34px);line-height:1.1;font-variant-numeric:tabular-nums}.kpi .n{font-size:12.5px;color:var(--muted)}
 .strip{background:var(--soft);border:1px solid var(--line);padding:14px 14px 8px;margin-top:14px}
 .track{position:relative;height:64px;border-bottom:1px solid var(--line)}
 .mk{position:absolute;bottom:0;min-width:7px;border:0;padding:0;min-height:0;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px var(--soft)}
@@ -41,7 +41,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th{font-size:12.5px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:bottom}
 td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-#calls tr{cursor:pointer}#calls tr:hover td{background:var(--soft2)}
+#calls tr[data-id]{cursor:pointer}#calls tr[data-id]:hover td{background:var(--soft2)}#calls tr.lite td{color:var(--muted)}
+.pr{display:inline-block;font-weight:600;font-size:12.5px;padding:0 7px;border-radius:3px;white-space:nowrap;border:1px solid var(--sky);color:var(--fg)}.pr+small{display:block;color:var(--muted);font-size:12px}
+span.mk{cursor:default}
 .tag{display:inline-block;font-weight:600;font-size:12.5px;padding:1px 8px;border-radius:3px;white-space:nowrap;color:#0a2540}
 .new{font-size:11.5px;font-weight:700;color:var(--ok);margin-left:6px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--muted)}
@@ -77,18 +79,21 @@ window.DB = (() => {
 </head>
 <body><div class="w">
 <div class="top"><div><h1 id="title">Evaluación de llamadas</h1>
-<p class="sub">Guion telefónico v22 (desde el 14 dic; antes, v16) · Llamadas contestadas en HubSpot · Hora de Ciudad de México · Evaluación automática con Gemini Neon</p></div>
-<div style="display:flex;gap:12px;flex-wrap:wrap"><label class="note">Representante <select id="rep" aria-label="Representante"></select></label><label class="note">Día <select id="day" aria-label="Día"></select></label></div></div>
+<p class="sub">Guion telefónico v22 (desde el 14 dic; antes, v16) · Todas las llamadas en HubSpot desde el 21 dic · Hora de Ciudad de México · Evaluación automática con Gemini Neon</p></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap"><label class="note">Representante <select id="rep" aria-label="Representante"></select></label><label class="note">Día <select id="day" aria-label="Día"></select></label><label class="note">Prioridad <select id="prio" aria-label="Tipo de prioridad"></select></label><label class="note">Mostrar <select id="show" aria-label="Qué llamadas mostrar"><option value="todas">Todas las llamadas</option><option value="eval">Solo evaluadas</option></select></label></div></div>
 <p class="note live"><span class="dot" id="dot"></span><span id="status">Conectando…</span></p>
 
 <div class="kpis" id="kpis"></div>
 
 <div class="strip"><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
 
-<h2>Llamadas del día</h2>
-<p class="note">La más reciente arriba. Haz clic en una llamada para ver la evaluación y la transcripción.</p>
-<div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Min.</th><th>Academia</th><th>Tipo</th><th>Detalle</th><th>Pasos del guion</th></tr></thead><tbody id="calls"></tbody></table></div>
+<div id="cov"></div>
 
+<h2>Llamadas del día</h2>
+<p class="note">La más reciente arriba. Haz clic en una llamada evaluada para ver la evaluación y la transcripción.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Min.</th><th>Academia</th><th>Prioridad</th><th>Tipo</th><th>Detalle</th><th>Pasos del guion</th></tr></thead><tbody id="calls"></tbody></table></div>
+
+<p class="note"><b>Prioridad</b>: el paso en que está la academia según la lista diaria de prioridades. «En la lista» = estaba en la hoja de prioridades de ese día; si no, la academia está en ese paso, pero no se pidió llamarla ese día. <b>Sin evaluar</b>: solo se evalúan las llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
 <p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: aplaza sin día y hora, o la llamada termina sin siguiente paso. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
 </div>
 
@@ -102,7 +107,10 @@ const TYPES = [
   ['rechazo_firme','Rechazo firme','#ff5c8a'], ['rechazo_suave','Rechazo suave','#ffb86b'], ['solo_horario','Cambio de horario','#c9b8ff'],
   ['interes_con_paso','Interés con siguiente paso','#8fd3ff'], ['reunion','Reunión agendada','#5fe0a4'], ['recepcion','Recepción','#8aa3bd'],
   ['cliente','Cliente','#e8eef5'], ['cortada','Se cortó','#4f7092']];
-const T = Object.fromEntries(TYPES.map(([k, l, c]) => [k, { l, c }]));
+const LITE = [['contestada','Contestada, sin evaluar','#a9b8a0'], ['sin_conversacion','Sin conversación','#5d7389'], ['pendiente','En evaluación','#b9c6d3'], ['sin_evaluar','Sin evaluar','#5d7389'], ['no_contesto','No contestó','#33506e']];
+const PRIO = [['pago','Setup → Pago'], ['setup','Pre-setup → Setup'], ['presetup','Interesado → Pre-setup'], ['reagenda','No-show → Reagenda'], ['interesado','Conversación → Interesado']];
+const P = Object.fromEntries(PRIO), DARK = ['no_contesto','sin_conversacion','sin_evaluar','cortada'], graded = (r) => r.eval !== false;
+const T = Object.fromEntries([...TYPES, ...LITE].map(([k, l, c]) => [k, { l, c }]));
 const RES = { cumple: 'Cumple', parcial: 'Parcial', no_cumple: 'No cumple', no_aplica: 'No aplica' };
 const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -110,36 +118,43 @@ const dayLabel = (f) => { const [y, m, d] = f.split('-').map(Number); const w = 
 const mmss = (s) => s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const mxMin = (ts) => { const d = new Date(new Date(ts).getTime() - 6 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; };
 const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `el ${dayLabel(new Date(new Date(iso) - 6 * 3600e3).toISOString().slice(0, 10))}`; };
-let db = null, DAY = null, REPS = ['Daniela', 'Antonio'], REP = REPS.find((x) => x === new URLSearchParams(location.search).get('rep')) || REPS[0], ROWS = [], unsub = null, timer = null, EST = null;
+let db = null, DAY = null, PF = 'todas', SHOW = 'todas', DAYS = {}, REPS = ['Daniela', 'Joel', 'Antonio'], REP = REPS.find((x) => x === new URLSearchParams(location.search).get('rep')) || REPS[0], ROWS = [], unsub = null, timer = null, EST = null;
 
 function render() {
   $('rep').innerHTML = REPS.map((x) => `<option${x === REP ? ' selected' : ''}>${esc(x)}</option>`).join('');
   $('title').textContent = 'Evaluación de llamadas · ' + REP;
-  const rows = ROWS.filter((r) => r.rep === REP).sort((a, b) => b.ts.localeCompare(a.ts));
+  const mine = ROWS.filter((r) => r.rep === REP), info = DAYS[DAY] || {}, full = info.todas !== false;
+  const hit = (r, k) => k === 'todas' || (k === 'ninguna' ? !r.prioridad : r.prioridad === k);
+  $('prio').innerHTML = [['todas', 'Todas'], ...PRIO, ['ninguna', 'Fuera de estos pasos']].map(([k, l]) => `<option value="${k}"${k === PF ? ' selected' : ''}>${l} (${mine.filter((r) => hit(r, k)).length})</option>`).join('');
+  const all = mine.filter((r) => hit(r, PF)).sort((a, b) => b.ts.localeCompare(a.ts));
+  const rows = SHOW === 'eval' ? all.filter(graded) : all, ne = all.filter(graded).length;
   const n = rows.length, cnt = (k) => rows.filter((r) => r.tipo === k).length;
   const ok = rows.reduce((t, r) => t + (r.cumple || 0), 0), ap = rows.reduce((t, r) => t + (r.aplica || 0), 0);
   const last = rows[0];
   $('kpis').innerHTML = [
-    ['Llamadas evaluadas', n, DAY ? dayLabel(DAY) : ''],
-    ['Reuniones agendadas', cnt('reunion'), n ? Math.round(100 * cnt('reunion') / n) + '% de las llamadas' : ''],
+    ...(full ? [['Llamadas hechas', all.length, `${all.filter((r) => r.tipo === 'no_contesto').length} sin contestar`]] : []),
+    ['Llamadas evaluadas', ne, full ? 'grabadas y con conversación' : 'este día solo muestra las evaluadas'],
+    ['Reuniones agendadas', cnt('reunion'), ne ? Math.round(100 * cnt('reunion') / ne) + '% de las evaluadas' : ''],
     ['Rechazos', cnt('rechazo_firme') + cnt('rechazo_suave'), `${cnt('rechazo_firme')} firmes · ${cnt('rechazo_suave')} suaves`],
     ['Pasos del guion cumplidos', ap ? Math.round(100 * ok / ap) + '%' : '—', ap ? `${ok} de ${ap} pasos que aplican` : ''],
     ['Última llamada', last ? esc(last.hora) : '—', last ? esc(last.academia) : 'sin llamadas'],
   ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${s}</div></div>`).join('');
+  const cv = (info.lista || {})[REP];
+  $('cov').innerHTML = !full ? '' : '<h2>Lista de prioridades del día</h2>' + (cv ? `<div class="tw"><table class="stack"><thead><tr><th>Paso</th><th>En la lista de ${esc(REP)}</th><th>Llamadas ese día</th><th>Contestaron</th></tr></thead><tbody>${PRIO.filter(([k]) => cv[k]).map(([k, l]) => `<tr><td><span class="pr">${l}</span></td><td>${cv[k][0]}</td><td>${cv[k][1]} de ${cv[k][0]}</td><td>${cv[k][2]}</td></tr>`).join('')}</tbody></table></div><p class="note">Cuenta academias, no llamadas, sin importar qué representante llamó. No ve WhatsApp, llamadas fuera de HubSpot ni academias sin negocio en HubSpot.</p>` : `<p class="note">${Object.keys(info.lista || {}).length ? `${esc(REP)} no tiene academias en la lista de este día.` : 'Todavía no hay lista de prioridades de este día.'}</p>`);
   // day strip 8:00–20:00, widened if a call falls outside
   const mins = rows.map((r) => mxMin(r.ts));
   const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
   const maxS = Math.max(60, ...rows.map((r) => r.seg || 0));
   $('track').innerHTML = rows.map((r) => { const m = mxMin(r.ts), t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' };
-    return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0)}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
+    const g = graded(r); return `<${g ? `button data-id="${esc(r._id)}"` : 'span'} class="mk" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${g ? (30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0) : 14}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></${g ? 'button' : 'span'}>`; }).join('');
   const tw = $('track').clientWidth || 800, step = Math.max(1, Math.ceil((span / 60) / (tw / 70)));
   let tk = ''; for (let h = a / 60; h <= z / 60; h += step) tk += `<span style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%">${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}</span>`;
   $('ticks').innerHTML = tk;
-  $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
+  $('legend').innerHTML = [...TYPES, ...(full && SHOW === 'todas' ? LITE.filter(([k]) => k !== 'sin_evaluar' || cnt(k)) : [])].map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
   $('calls').innerHTML = n ? rows.map((r) => { const t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' }, fresh = r.evaluado && Date.now() - new Date(r.evaluado) < 15 * 60000;
     const pc = r.aplica ? r.cumple / r.aplica : null;
-    return `<tr tabindex="0" data-id="${esc(r._id)}"><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td><span class="tag" style="background:${t.c}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
-    : `<tr><td colspan="6" class="empty">${db ? `Todavía no hay llamadas evaluadas de ${esc(REP)} para este día.` : 'Cargando…'}</td></tr>`;
+    return `<tr ${graded(r) ? `tabindex="0" data-id="${esc(r._id)}"` : 'class="lite"'}><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td>${r.prioridad ? `<span class="pr">${P[r.prioridad]}</span>${r.en_lista ? '<small>En la lista</small>' : ''}` : ''}</td><td><span class="tag" style="background:${t.c}${DARK.includes(r.tipo) ? ';color:#fff' : ''}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
+    : `<tr><td colspan="7" class="empty">${db ? (mine.length ? 'Ninguna llamada con estos filtros.' : `Todavía no hay llamadas de ${esc(REP)} para este día.`) : 'Cargando…'}</td></tr>`;
   status();
 }
 function status() {
@@ -149,10 +164,10 @@ function status() {
   s.textContent = EST ? `En vivo · última actualización ${ago(EST.revisado)}${EST.nota ? ' · ' + EST.nota : ''}` : 'En vivo';
 }
 function openCall(id) {
-  const r = ROWS.find((x) => x._id === id); if (!r) return;
+  const r = ROWS.find((x) => x._id === id); if (!r || !graded(r)) return;
   if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
   const t = T[r.tipo] || { l: r.tipo };
-  const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ['Ruta en el guion', r.ruta],
+  const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ...(r.prioridad ? [['Prioridad', P[r.prioridad] + (r.en_lista ? ' · en la lista de ese día' : '')]] : []), ['Ruta en el guion', r.ruta],
     ['Descripción', r.descripcion], ['Pasos del guion cumplidos', r.aplica ? `${r.cumple} de ${r.aplica}` : '—'], ['Veredicto', `<b>${esc(r.veredicto)}</b>`, 1], ...(r.frase ? [['Frase del guion para ese momento', `«${r.frase}»`]] : [])];
   $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Llamada · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
   <h3>Resumen</h3><table class="kv"><tbody>${kv.map(([k, v, raw]) => `<tr><td>${k}</td><td>${raw ? v : esc(v)}</td></tr>`).join('')}</tbody></table>
@@ -186,6 +201,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openCall(e.target.dataset.id);
 });
 $('rep').addEventListener('change', (e) => { REP = e.target.value; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP)); render(); });
+$('prio').addEventListener('change', (e) => { PF = e.target.value; render(); });
+$('show').addEventListener('change', (e) => { SHOW = e.target.value; render(); });
 $('day').addEventListener('change', (e) => watchDay(e.target.value));
 const ro = new ResizeObserver(() => { if (ROWS.length) render(); }); ro.observe($('track'));
 setInterval(status, 30000);
@@ -194,10 +211,11 @@ DB.ready().then((d) => {
   db = d;
   db.doc('estado/general').onSnapshot((s) => { EST = s.exists ? s.data() : null; status(); }, () => {});
   db.collection('dias').onSnapshot((snap) => {
+    DAYS = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); if (DAY) render();
     const today = new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
     const days = [...new Set([today, ...snap.docs.map((d) => d.id)])].sort().reverse(), sel = $('day'), cur = DAY || days[0];
     sel.innerHTML = days.map((f) => `<option value="${esc(f)}"${f === cur ? ' selected' : ''}>${esc(dayLabel(f))}</option>`).join('');
-    if (!days.length) { $('calls').innerHTML = '<tr><td colspan="6" class="empty">Todavía no hay días con llamadas evaluadas.</td></tr>'; status(); return; }
+    if (!days.length) { $('calls').innerHTML = '<tr><td colspan="7" class="empty">Todavía no hay días con llamadas evaluadas.</td></tr>'; status(); return; }
     if (!DAY) watchDay(cur);
   }, () => { $('status').textContent = 'Se perdió la conexión con los datos. Recarga la página.'; });
 }, () => { $('status').textContent = 'No se pudieron leer los datos. Recarga la página.'; });
