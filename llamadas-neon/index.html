@@ -93,7 +93,7 @@ window.DB = (() => {
 <section id="m-sec" hidden>
 <h2 id="m-title">Reuniones grabadas en Fathom</h2>
 <p class="note">Videollamadas con clientes del día elegido. Solo transcripción: no se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión para leerla.</p>
-<div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th></tr></thead><tbody id="meets"></tbody></table></div>
+<div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th><th>Detalle</th></tr></thead><tbody id="meets"></tbody></table></div>
 </section>
 
 <p class="note"><b>Prioridad</b>: el paso que sigue para la academia según la etapa de su negocio en HubSpot (debajo, en gris). Setup → Pago: Confirmación de continuidad. Pre-setup → Setup: Setup agendado o Prueba gratis activa. Interesado → Pre-setup: de Con interés a Interés confirmado. No-show → Reagenda: Reunión agendada cuya última reunión fue un no-show. Conversación → Interesado: En conversación. Solo aparecen llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
@@ -187,7 +187,7 @@ function renderMeets() {
   const m = (MEETS || []).filter((r) => r.rep === REP && r.fecha === DAY);
   $('m-sec').hidden = !m.length;
   $('m-title').textContent = `Reuniones grabadas en Fathom (${m.length})`;
-  $('meets').innerHTML = m.map((r) => `<tr tabindex="0" data-m="${esc(r.id)}"><td>${esc(r.hora)}</td><td>${r.min} min</td><td>${esc(r.academia)}</td><td>${esc(r.etapa || '—')}</td></tr>`).join('');
+  $('meets').innerHTML = m.map((r) => `<tr tabindex="0" data-m="${esc(r.id)}"><td>${esc(r.hora)}</td><td>${r.min} min</td><td>${esc(r.academia)}</td><td>${esc(r.etapa || '—')}</td><td>${esc(r.detalle || '—')}</td></tr>`).join('');
 }
 function openMeet(id) {
   const r = (MEETS || []).find((x) => x.id === id); if (!r) return;
@@ -195,6 +195,7 @@ function openMeet(id) {
   if (r.fecha !== DAY) { watchDay(r.fecha); $('day').value = r.fecha; }
   $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Reunión · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)} · ${r.min} min · ${esc(r.rep)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
   <div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>
+  ${r.detalle ? `<h3>Detalle</h3><p>${esc(r.detalle)}</p>` : ''}
   <h3>Transcripción</h3><div class="who"><span>Atenai</span><span>Cliente</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${x.who === 'Cliente' ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
   <p class="note">Transcripción automática de Fathom; puede contener errores. Los nombres de clientes, datos de contacto y comentarios personales o internos están ocultos.</p>`;
   $('dlg').hidden = false; $('dlg').scrollTop = 0; document.body.style.overflow = 'hidden'; $('close').focus();
