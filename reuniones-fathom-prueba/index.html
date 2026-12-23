@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Reuniones de Fathom (prueba)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* From the calls page (neon_live/index.html). VOICE: sales-floor operations sheet; plain, exact, Spanish
+   IDEA: a call log for the day, like the dialer's own history, each line graded against the script
+   PICTURE: the day strip, 8:00 to 20:00, one mark per call coloured by type
+   COLOUR and TYPE: the Fn-2 navy skin (deep-sea ground, sky, pink below goal, green met); Hanken Grotesk
+   LAYOUT: title + day picker, key figures, day strip with type counts, call table; detail in a full panel */
+:root{color-scheme:dark;--bg:#0a2540;--soft:#0f2f50;--soft2:#163a60;--fg:#f1f6fb;--muted:#9fb6cc;--line:#244a6e;--sky:#8fd3ff;--bad:#ff5c8a;--ok:#5fe0a4;--warn:#ffb86b}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+h1{font-weight:300;font-size:clamp(28px,4vw,44px);line-height:1.05;margin:6px 0 4px;text-wrap:balance}
+h2{font-weight:600;font-size:20px;margin:30px 0 8px}
+h3{font-weight:600;font-size:16px;margin:22px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sub,.note{color:var(--muted);font-size:13px}.sub{margin:4px 0 16px}
+select,button{font:600 15px "Hanken Grotesk",sans-serif;background:var(--soft);color:var(--fg);border:1px solid var(--line);min-height:44px;padding:8px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.live{display:inline-flex;align-items:center;gap:6px}.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}.dot.on{background:var(--ok);animation:p 2s infinite}
+@keyframes p{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dot.on{animation:none}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--soft);border:1px solid var(--line);padding:10px 14px}.kpi .l{font-size:13px;color:var(--muted)}
+.kpi .v{font-weight:300;white-space:nowrap;font-size:clamp(26px,2.6vw,34px);line-height:1.1;font-variant-numeric:tabular-nums}.kpi .n{font-size:12.5px;color:var(--muted)}
+.strip{background:var(--soft);border:1px solid var(--line);padding:14px 14px 8px;margin-top:14px}
+.track{position:relative;height:64px;border-bottom:1px solid var(--line)}
+.mk{position:absolute;bottom:0;min-width:7px;border:0;padding:0;min-height:0;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px var(--soft)}
+.ticks{position:relative;height:20px;font-size:12px;color:var(--muted)}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px}.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sw{width:11px;height:11px;border-radius:2px;display:inline-block}
+.tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12.5px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#calls tr[data-id]{cursor:pointer}#calls tr[data-id]:hover td{background:var(--soft2)}
+.pr{display:inline-block;font-weight:600;font-size:12.5px;padding:0 7px;border-radius:3px;white-space:nowrap;border:1px solid var(--sky);color:var(--fg)}td>small{display:block;color:var(--muted);font-size:12px}
+.tag{display:inline-block;font-weight:600;font-size:12.5px;padding:1px 8px;border-radius:3px;white-space:nowrap;color:#0a2540}
+.new{font-size:11.5px;font-weight:700;color:var(--ok);margin-left:6px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--muted)}
+.empty{padding:28px 8px;color:var(--muted);text-align:center}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;z-index:10;overflow:auto}.dlg[hidden]{display:none}
+.panel{background:var(--bg);border:1px solid var(--line);width:100%;max-width:960px;padding:18px 20px 28px}
+.phead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.phead h2{margin:0;font-size:24px;font-weight:300}
+.kv td:first-child{color:var(--muted);width:30%;font-size:13.5px}.kv td{border-bottom:1px solid var(--soft2)}
+.res{font-weight:600;white-space:nowrap}.r-cumple{color:var(--ok)}.r-parcial{color:var(--warn)}.r-no_cumple{color:var(--bad)}.r-no_aplica{color:var(--muted)}
+.flag{background:#3a3418;border-left:3px solid var(--warn);padding:8px 12px;font-size:13.5px;margin:8px 0}
+.chat{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.b{max-width:78%;padding:6px 12px;border-radius:8px;font-size:14.5px}.b small{display:block;color:var(--muted);font-size:12px}
+.b.r{align-self:flex-start;background:#173f69}.b.p{align-self:flex-end;background:#2a3d52}
+.who{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.b{max-width:92%}.panel{padding:14px}.dlg{padding:0}}
+
+#m tr[data-id]{cursor:pointer}#m tr[data-id]:hover td{background:var(--soft2)}
+.test{display:inline-block;font-weight:600;font-size:13px;border:1px solid var(--warn);color:var(--warn);padding:1px 8px;border-radius:3px}
+</style></head>
+<body><div class="w">
+<div class="top"><div><span class="test">Página de prueba</span><h1>Reuniones de Fathom</h1>
+<p class="sub">Transcripciones de videollamadas grabadas en Fathom · Hora de Ciudad de México · Todavía sin evaluación</p></div>
+<label class="note">Representante <select id="rep" aria-label="Representante"></select></label></div>
+<h2>Reuniones</h2>
+<p class="note">La más reciente arriba. Haz clic en una reunión para leer la transcripción.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Fecha</th><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th><th>Nota en HubSpot</th></tr></thead><tbody id="m"><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody></table></div>
+<p class="note"><b>Nota en HubSpot</b>: «Agregada» si el resumen de Fathom ya está en el negocio; «Lista» si está preparada pero no se ha agregado.</p>
+</div>
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="d-title"><div class="panel" id="panel"></div></div>
+<script>
+{
+const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'], dia = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} ${MES[m - 1]}`; };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+let R = [], REP = 'Daniela', back = null;
+function render() {
+  const reps = [...new Set(R.map((r) => r.rep))]; if (!reps.includes(REP)) REP = reps[0];
+  $('rep').innerHTML = reps.map((x) => `<option${x === REP ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  $('m').innerHTML = R.filter((r) => r.rep === REP).map((r) => `<tr tabindex="0" data-id="${esc(r.id)}"><td data-l="Fecha">${dia(r.fecha)}</td><td data-l="Hora">${esc(r.hora)}</td><td data-l="Duración">${r.min} min</td><td data-l="Academia">${esc(r.academia)}</td><td data-l="Etapa en HubSpot">${esc(r.etapa || '—')}</td><td data-l="Nota en HubSpot" class="${r.nota ? 'ok' : 'mut'}">${r.nota ? 'Agregada' : 'Lista'}</td></tr>`).join('');
+}
+function abrir(id) {
+  const r = R.find((x) => x.id === id); if (!r) return; back = document.activeElement;
+  $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Reunión · ${dia(r.fecha)}, ${esc(r.hora)} · ${r.min} min · ${esc(r.rep)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
+  <div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>
+  <h3>Transcripción</h3><div class="who"><span>Atenai</span><span>Cliente</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${x.who === 'Cliente' ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
+  <p class="note">Transcripción automática de Fathom; puede contener errores. Los nombres de clientes, correos y comentarios personales están ocultos.</p>`;
+  $('dlg').hidden = false; $('dlg').scrollTop = 0; document.body.style.overflow = 'hidden'; $('close').focus(); history.replaceState(null, '', '#r' + id);
+}
+function cerrar() { $('dlg').hidden = true; document.body.style.overflow = ''; history.replaceState(null, '', location.pathname); if (back && back.isConnected) back.focus(); }
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-id]'); if (el) return abrir(el.dataset.id); if (e.target.id === 'close' || e.target.id === 'dlg') cerrar(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dlg').hidden) cerrar(); if (e.key === 'Enter' && e.target.matches('tr[data-id]')) { e.preventDefault(); abrir(e.target.dataset.id); } });
+$('rep').addEventListener('change', (e) => { REP = e.target.value; render(); });
+fetch('data.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((d) => { R = d.reuniones; render(); if (location.hash.startsWith('#r')) abrir(location.hash.slice(2)); })
+  .catch(() => { $('m').innerHTML = '<tr><td colspan="6" class="empty">No se pudieron leer los datos. Recarga la página.</td></tr>'; });
+}
+</script></body></html>
