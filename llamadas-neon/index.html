@@ -90,9 +90,11 @@ window.DB = (() => {
 <p class="note">La más reciente arriba. Haz clic en una llamada para ver la evaluación y la transcripción.</p>
 <div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Min.</th><th>Academia</th><th>Prioridad</th><th>Tipo</th><th>Detalle</th><th>Pasos del guion</th></tr></thead><tbody id="calls"></tbody></table></div>
 
+<section id="m-sec" hidden>
 <h2 id="m-title">Reuniones grabadas en Fathom</h2>
-<p class="note">Videollamadas con clientes, de todos los días (no dependen del día elegido arriba). Solo transcripción: no se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión para leerla.</p>
-<div class="tw"><table class="stack"><thead><tr><th>Fecha</th><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th></tr></thead><tbody id="meets"></tbody></table></div>
+<p class="note">Videollamadas con clientes del día elegido. Solo transcripción: no se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión para leerla.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th></tr></thead><tbody id="meets"></tbody></table></div>
+</section>
 
 <p class="note"><b>Prioridad</b>: el paso que sigue para la academia según la etapa de su negocio en HubSpot (debajo, en gris). Setup → Pago: Confirmación de continuidad. Pre-setup → Setup: Setup agendado o Prueba gratis activa. Interesado → Pre-setup: de Con interés a Interés confirmado. No-show → Reagenda: Reunión agendada cuya última reunión fue un no-show. Conversación → Interesado: En conversación. Solo aparecen llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
 <p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: aplaza sin día y hora, o la llamada termina sin siguiente paso. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
@@ -121,6 +123,7 @@ const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000
 let db = null, DAY = null, PF = 'todas', REPS = ['Daniela', 'Joel', 'Antonio'], REP = REPS.find((x) => x === new URLSearchParams(location.search).get('rep')) || REPS[0], ROWS = [], unsub = null, timer = null, EST = null;
 
 function render() {
+  renderMeets();
   $('rep').innerHTML = REPS.map((x) => `<option${x === REP ? ' selected' : ''}>${esc(x)}</option>`).join('');
   $('title').textContent = 'Evaluación de llamadas · ' + REP;
   const mine = ROWS.filter((r) => r.rep === REP);
@@ -161,7 +164,7 @@ function status() {
 }
 function openCall(id) {
   const r = ROWS.find((x) => x._id === id); if (!r) return;
-  if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); renderMeets(); }
+  if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
   const t = T[r.tipo] || { l: r.tipo };
   const kv = [['Fecha y hora', `${dayLabel(r.fecha)}, ${r.hora}`], ['Duración', mmss(r.seg) + ' min'], ['Representante', r.rep], ['Tipo', t.l], ...(r.prioridad ? [['Prioridad', P[r.prioridad]]] : []), ...(r.etapa ? [['Etapa en HubSpot', r.etapa]] : []), ['Ruta en el guion', r.ruta],
     ['Descripción', r.descripcion], ['Pasos del guion cumplidos', r.aplica ? `${r.cumple} de ${r.aplica}` : '—'], ['Veredicto', `<b>${esc(r.veredicto)}</b>`, 1], ...(r.frase ? [['Frase del guion para ese momento', `«${r.frase}»`]] : [])];
@@ -178,17 +181,18 @@ function openCall(id) {
     $('chat').innerHTML = tu.length ? tu.map((x) => `<div class="b ${x.q === 'r' ? 'r' : 'p'}"><small>${mmss(x.t)}</small>${esc(x.x)}</div>`).join('') : '<p class="note">Sin transcripción guardada.</p>';
   }, () => { $('chat').innerHTML = '<p class="note">No se pudo cargar la transcripción.</p>'; });
 }
-// Fathom meetings: reuniones.json, read once; independent of the day and of the call figures
+// Fathom meetings: reuniones.json, read once; shown on their own day, never in the call figures
 let MEETS = null;
 function renderMeets() {
-  const m = (MEETS || []).filter((r) => r.rep === REP);
-  $('m-title').textContent = 'Reuniones grabadas en Fathom' + (m.length ? ` (${m.length})` : '');
-  $('meets').innerHTML = m.length ? m.map((r) => `<tr tabindex="0" data-m="${esc(r.id)}"><td>${dayLabel(r.fecha)}</td><td>${esc(r.hora)}</td><td>${r.min} min</td><td>${esc(r.academia)}</td><td>${esc(r.etapa || '—')}</td></tr>`).join('')
-    : `<tr><td colspan="5" class="empty">${MEETS ? `Todavía no hay reuniones de ${esc(REP)}.` : 'Cargando…'}</td></tr>`;
+  const m = (MEETS || []).filter((r) => r.rep === REP && r.fecha === DAY);
+  $('m-sec').hidden = !m.length;
+  $('m-title').textContent = `Reuniones grabadas en Fathom (${m.length})`;
+  $('meets').innerHTML = m.map((r) => `<tr tabindex="0" data-m="${esc(r.id)}"><td>${esc(r.hora)}</td><td>${r.min} min</td><td>${esc(r.academia)}</td><td>${esc(r.etapa || '—')}</td></tr>`).join('');
 }
 function openMeet(id) {
   const r = (MEETS || []).find((x) => x.id === id); if (!r) return;
-  if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); renderMeets(); }
+  if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
+  if (r.fecha !== DAY) { watchDay(r.fecha); $('day').value = r.fecha; }
   $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Reunión · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)} · ${r.min} min · ${esc(r.rep)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
   <div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>
   <h3>Transcripción</h3><div class="who"><span>Atenai</span><span>Cliente</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${x.who === 'Cliente' ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
@@ -196,9 +200,8 @@ function openMeet(id) {
   $('dlg').hidden = false; $('dlg').scrollTop = 0; document.body.style.overflow = 'hidden'; $('close').focus();
   if (location.hash !== '#m' + id) history.replaceState(null, '', '#m' + id);
 }
-fetch('reuniones.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((d) => { MEETS = d; renderMeets(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); })
-  .catch(() => { $('meets').innerHTML = '<tr><td colspan="5" class="empty">No se pudieron leer las reuniones. Recarga la página.</td></tr>'; });
+const loadMeets = () => fetch('reuniones.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then((d) => { MEETS = d; renderMeets(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); }).catch(() => {});
 function closeCall() { $('dlg').hidden = true; document.body.style.overflow = ''; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 function watchDay(f) {
   if (unsub) unsub(); DAY = f; ROWS = []; render(); clearTimeout(timer);
@@ -219,7 +222,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openCall(e.target.dataset.id);
   if (e.key === 'Enter' && e.target.matches('tr[data-m]')) { e.preventDefault(); openMeet(e.target.dataset.m); }
 });
-$('rep').addEventListener('change', (e) => { REP = e.target.value; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP)); render(); renderMeets(); });
+$('rep').addEventListener('change', (e) => { REP = e.target.value; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP)); render(); });
 $('prio').addEventListener('change', (e) => { PF = e.target.value; render(); });
 $('day').addEventListener('change', (e) => watchDay(e.target.value));
 const ro = new ResizeObserver(() => { if (ROWS.length) render(); }); ro.observe($('track'));
@@ -235,6 +238,7 @@ DB.ready().then((d) => {
     if (!days.length) { $('calls').innerHTML = '<tr><td colspan="7" class="empty">Todavía no hay días con llamadas evaluadas.</td></tr>'; status(); return; }
     if (!DAY) watchDay(cur);
   }, () => { $('status').textContent = 'Se perdió la conexión con los datos. Recarga la página.'; });
+  loadMeets();
 }, () => { $('status').textContent = 'No se pudieron leer los datos. Recarga la página.'; });
 }
 </script>
