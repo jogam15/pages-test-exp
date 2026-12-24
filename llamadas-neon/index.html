@@ -97,7 +97,7 @@ window.DB = (() => {
 </section>
 
 <p class="note"><b>Prioridad</b>: el paso que sigue para la academia según la etapa de su negocio en HubSpot (debajo, en gris). Setup → Pago: Confirmación de continuidad. Pre-setup → Setup: Setup agendado o Prueba gratis activa. Interesado → Pre-setup: de Con interés a Interés confirmado. No-show → Reagenda: Reunión agendada cuya última reunión fue un no-show. Conversación → Interesado: En conversación. Solo aparecen llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
-<p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: aplaza sin día y hora, o la llamada termina sin siguiente paso. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
+<p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: se intentó una hora más tarde el mismo día y el prospecto aun así lo dejó abierto. <b>No se propuso hora</b>: la llamada terminó sin siguiente paso y nunca se propuso ni se preguntó día u hora. <b>No se propuso una hora más tarde</b>: se preguntó cuándo o se propuso otro día, pero no se intentó más tarde el mismo día. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
 </div>
 
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="d-title"><div class="panel" id="panel"></div></div>
@@ -107,7 +107,8 @@ window.DB = (() => {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TYPES = [
-  ['rechazo_firme','Rechazo firme','#ff5c8a'], ['rechazo_suave','Rechazo suave','#ffb86b'], ['solo_horario','Cambio de horario','#c9b8ff'],
+  ['rechazo_firme','Rechazo firme','#ff5c8a'], ['rechazo_suave','Rechazo suave','#ffb86b'], ['sin_hora','No se propuso hora','#ffe45c'],
+  ['sin_mas_tarde','No se propuso una hora más tarde','#e88a4a'], ['solo_horario','Cambio de horario','#c9b8ff'],
   ['interes_con_paso','Interés con siguiente paso','#8fd3ff'], ['reunion','Reunión agendada','#5fe0a4'], ['recepcion','Recepción','#8aa3bd'],
   ['cliente','Cliente','#e8eef5'], ['cortada','Se cortó','#4f7092']];
 const PRIO = [['pago','Setup → Pago'], ['setup','Pre-setup → Setup'], ['presetup','Interesado → Pre-setup'], ['reagenda','No-show → Reagenda'], ['interesado','Conversación → Interesado']];
@@ -137,6 +138,7 @@ function render() {
     ['Llamadas evaluadas', n, DAY ? dayLabel(DAY) : ''],
     ['Reuniones agendadas', cnt('reunion'), n ? Math.round(100 * cnt('reunion') / n) + '% de las llamadas' : ''],
     ['Rechazos', cnt('rechazo_firme') + cnt('rechazo_suave'), `${cnt('rechazo_firme')} firmes · ${cnt('rechazo_suave')} suaves`],
+    ['Faltó proponer hora', cnt('sin_hora') + cnt('sin_mas_tarde'), `${cnt('sin_hora')} sin hora · ${cnt('sin_mas_tarde')} sin intentar más tarde`],
     ['Pasos del guion cumplidos', ap ? Math.round(100 * ok / ap) + '%' : '—', ap ? `${ok} de ${ap} pasos que aplican` : ''],
     ['Última llamada', last ? esc(last.hora) : '—', last ? esc(last.academia) : 'sin llamadas'],
   ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${s}</div></div>`).join('');
