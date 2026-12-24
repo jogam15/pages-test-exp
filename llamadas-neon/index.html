@@ -92,7 +92,7 @@ window.DB = (() => {
 
 <section id="m-sec" hidden>
 <h2 id="m-title">Reuniones grabadas en Fathom</h2>
-<p class="note">Videollamadas con clientes del día elegido. Solo transcripción: no se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión para leerla.</p>
+<p class="note">Reuniones del día elegido. No se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión con un cliente para leerla; de las internas solo se muestra el tema. <span id="m-rev"></span></p>
 <div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th><th>Detalle</th></tr></thead><tbody id="meets"></tbody></table></div>
 </section>
 
@@ -182,10 +182,11 @@ function openCall(id) {
   }, () => { $('chat').innerHTML = '<p class="note">No se pudo cargar la transcripción.</p>'; });
 }
 // Fathom meetings: reuniones.json, read once; shown on their own day, never in the call figures
-let MEETS = null;
+let MEETS = null, MREV = null;
 function renderMeets() {
   const m = (MEETS || []).filter((r) => r.rep === REP && r.fecha === DAY);
   $('m-sec').hidden = !m.length;
+  $('m-rev').textContent = MREV ? 'Fathom revisado: ' + new Date(MREV).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '.' : '';
   $('m-title').textContent = `Reuniones grabadas en Fathom (${m.length})`;
   $('meets').innerHTML = m.map((r) => `<tr tabindex="0" data-m="${esc(r.id)}"><td>${esc(r.hora)}</td><td>${r.min} min</td><td>${esc(r.academia)}</td><td>${esc(r.etapa || '—')}</td><td>${esc(r.detalle || '—')}</td></tr>`).join('');
 }
@@ -194,15 +195,15 @@ function openMeet(id) {
   if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
   if (r.fecha !== DAY) { watchDay(r.fecha); $('day').value = r.fecha; }
   $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Reunión · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)} · ${r.min} min · ${esc(r.rep)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
-  <div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>
+  ${r.interna ? '' : '<div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>'}
   ${r.detalle ? `<h3>Detalle</h3><p>${esc(r.detalle)}</p>` : ''}
-  <h3>Transcripción</h3><div class="who"><span>Atenai</span><span>Cliente</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${x.who === 'Cliente' ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
-  <p class="note">Transcripción automática de Fathom; puede contener errores. Los nombres de clientes, datos de contacto y comentarios personales o internos están ocultos.</p>`;
+  ${r.interna ? '<p class="note">Es una reunión interna del equipo: su transcripción no se publica.</p>' : `<h3>Transcripción</h3><div class="who"><span>Atenai</span><span>Cliente</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${x.who === 'Cliente' ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
+  <p class="note">Transcripción automática de Fathom; puede contener errores. Los nombres de clientes, datos de contacto y comentarios personales o internos están ocultos.</p>`}`;
   $('dlg').hidden = false; $('dlg').scrollTop = 0; document.body.style.overflow = 'hidden'; $('close').focus();
   if (location.hash !== '#m' + id) history.replaceState(null, '', '#m' + id);
 }
 const loadMeets = () => fetch('reuniones.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((d) => { MEETS = d; renderMeets(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); }).catch(() => {});
+  .then((d) => { MEETS = d.reuniones; MREV = d.revisado; renderMeets(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); }).catch(() => {});
 function closeCall() { $('dlg').hidden = true; document.body.style.overflow = ''; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 function watchDay(f) {
   if (unsub) unsub(); DAY = f; ROWS = []; render(); clearTimeout(timer);
