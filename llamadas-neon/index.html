@@ -39,7 +39,6 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 #vbtn{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:700;min-height:50px;padding:10px 22px;background:var(--sky);color:#0a2540;border:2px solid var(--sky);border-radius:6px}#vbtn:hover{background:#c4e8ff;border-color:#c4e8ff}
 #vbtn.on{background:transparent;color:var(--sky)}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:18px;height:18px;fill:currentColor}@media(max-width:600px){#vbtn{width:100%;justify-content:center}}
 .track.v{height:84px}.vb{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.vb i{width:14px;background:#8fd3ff;border-radius:3px 3px 0 0}.vb b{font-weight:600;font-size:12.5px;line-height:18px;font-variant-numeric:tabular-nums}
-.vr{display:grid;grid-template-columns:5em 1fr;gap:10px;align-items:center;font-size:14px;margin-top:6px;color:var(--muted)}.vr.me{color:var(--fg);font-weight:600}.vr div{display:flex;align-items:center;font-variant-numeric:tabular-nums}.vr i{height:10px;background:#8fd3ff;border-radius:0 3px 3px 0}.vr span{margin-left:8px}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -90,7 +89,7 @@ window.DB = (() => {
 
 <div class="kpis" id="kpis"></div>
 
-<div class="strip"><div class="shead"><b id="s-title"></b><button id="vbtn" type="button" ><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="9" width="4" height="8" rx="1"/><rect x="7" y="2" width="4" height="15" rx="1"/><rect x="13" y="6" width="4" height="11" rx="1"/></svg><span id="vtxt">Ver llamadas hechas</span></button></div><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div><div id="vreps"></div></div>
+<div class="strip"><div class="shead"><b id="s-title"></b><button id="vbtn" type="button" ><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="9" width="4" height="8" rx="1"/><rect x="7" y="2" width="4" height="15" rx="1"/><rect x="13" y="6" width="4" height="11" rx="1"/></svg><span id="vtxt">Ver llamadas hechas</span></button></div><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
 
 <h2>Llamadas del día</h2>
 <p class="note">La más reciente arriba. Haz clic en una llamada para ver la evaluación y la transcripción.</p>
@@ -167,28 +166,25 @@ function renderStrip(rows, cnt) {
   const mins = rows.map((r) => mxMin(r.ts));
   const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
   const maxS = Math.max(60, ...rows.map((r) => r.seg || 0));
-  $('track').className = 'track'; $('vreps').innerHTML = ''; $('s-title').textContent = 'Llamadas evaluadas';
+  $('track').className = 'track'; $('s-title').textContent = 'Llamadas evaluadas';
   $('track').innerHTML = rows.map((r) => { const m = mxMin(r.ts), t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' };
     return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0)}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
   ticks(a, z);
   $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
 }
-// volume: every outgoing call in HubSpot, answered or not; one bar per hour, same scale for the three people
+// volume: every outgoing call in HubSpot, answered or not; one bar per hour, only the person chosen
 function renderVol() {
-  const f = (p) => ((VOL || {})[p] || []).filter((c) => PF === 'todas' || c[2] === PF), all = REPS.flatMap(f), mine = f(REP);
-  const a = Math.min(480, ...all.map((c) => Math.floor(c[0] / 60) * 60)), z = Math.max(1200, ...all.map((c) => (Math.floor(c[0] / 60) + 1) * 60)), span = z - a;
-  const by = (l) => { const h = {}; for (const c of l) { const k = Math.floor(c[0] / 60); h[k] = (h[k] || 0) + 1; } return h; };
-  const H = by(mine), px = 62 / Math.max(1, ...REPS.flatMap((p) => Object.values(by(f(p)))));
+  const mine = ((VOL || {})[REP] || []).filter((c) => PF === 'todas' || c[2] === PF);
+  const a = Math.min(480, ...mine.map((c) => Math.floor(c[0] / 60) * 60)), z = Math.max(1200, ...mine.map((c) => (Math.floor(c[0] / 60) + 1) * 60)), span = z - a;
+  const H = {}; for (const c of mine) { const k = Math.floor(c[0] / 60); H[k] = (H[k] || 0) + 1; }
+  const px = 62 / Math.max(1, ...Object.values(H));
   const hr = (h) => `${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`, ll = (n) => `${n} llamada${n === 1 ? '' : 's'}`;
   $('s-title').textContent = `Llamadas hechas por ${REP}: ${mine.length}`;
   $('track').className = 'track v';
   $('track').innerHTML = mine.length ? Object.entries(H).map(([h, k]) => `<div class="vb" role="img" style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%;width:${(6000 / span).toFixed(2)}%" title="De ${hr(+h)} a ${hr(+h + 1)}: ${ll(k)}" aria-label="De ${hr(+h)} a ${hr(+h + 1)}: ${ll(k)}"><b>${k}</b><i style="height:${(k * px).toFixed(1)}px"></i></div>`).join('')
     : `<p class="empty">${VOL ? `${esc(REP)} no tiene llamadas hechas ${PF === 'todas' ? 'este día' : 'con este filtro'}.` : 'Sin datos de volumen para este día.'}</p>`;
   ticks(a, z);
-  const top = Math.max(1, ...REPS.map((p) => f(p).length));
   $('legend').innerHTML = '<span class="mut">Cada barra: total de llamadas en esa hora</span>';
-  $('vreps').innerHTML = `<h3>Total del día por persona</h3>` + REPS.map((p) => { const n = f(p).length;
-    return `<div class="vr${p === REP ? ' me' : ''}">${esc(p)}<div><i style="width:${(85 * n / top).toFixed(1)}%"></i><span>${n}</span></div></div>`; }).join('');
 }
 function status() {
   const s = $('status'), d = $('dot');
