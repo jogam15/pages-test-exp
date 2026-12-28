@@ -36,9 +36,9 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 .ticks{position:relative;height:20px;font-size:12px;color:var(--muted)}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px}.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .shead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.shead b{font-weight:600}
-#vbtn{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:700;min-height:50px;padding:10px 22px;background:#ffe45c;color:#0a2540;border:2px solid #ffe45c;border-radius:6px}#vbtn:hover{background:#fff0a0;border-color:#fff0a0}
-#vbtn.on{background:transparent;color:#ffe45c}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:18px;height:18px;fill:currentColor}@media(max-width:600px){#vbtn{width:100%;justify-content:center}}
-.track.v{height:84px}.vb{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.vb i{width:14px;background:#8fd3ff;border-radius:3px 3px 0 0}.vb b{font-weight:600;font-size:12.5px;line-height:18px;font-variant-numeric:tabular-nums}
+#vbtn{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;min-height:36px;padding:5px 15px;background:#ffe45c;color:#0a2540;border:1px solid #ffe45c;border-radius:999px;transition:background .15s}#vbtn:hover{background:#fff0a0;border-color:#fff0a0}
+#vbtn.on{background:transparent;color:#ffe45c}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:13px;height:13px;fill:currentColor}
+.vb{position:absolute;bottom:0;border-radius:2px 2px 0 0;background:#1fa8ff}.vb:hover{background:#fff}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -172,19 +172,20 @@ function renderStrip(rows, cnt) {
   ticks(a, z);
   $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
 }
-// volume: every outgoing call in HubSpot, answered or not; one bar per hour, only the person chosen
+// volume: every outgoing call in HubSpot of the person chosen, answered or not; one bar per call at its time, drawn like the graded ones
 function renderVol() {
   const mine = ((VOL || {})[REP] || []).filter((c) => PF === 'todas' || c[2] === PF);
-  const a = Math.min(480, ...mine.map((c) => Math.floor(c[0] / 60) * 60)), z = Math.max(1200, ...mine.map((c) => (Math.floor(c[0] / 60) + 1) * 60)), span = z - a;
-  const H = {}; for (const c of mine) { const k = Math.floor(c[0] / 60); H[k] = (H[k] || 0) + 1; }
-  const px = 62 / Math.max(1, ...Object.values(H));
-  const hr = (h) => `${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`, ll = (n) => `${n} llamada${n === 1 ? '' : 's'}`;
+  let a = 480, z = 1200;                                    // only the hours with calls (3 at least), so the bars spread out
+  if (mine.length) { a = Math.floor(mine[0][0] / 60) * 60; z = Math.max(a + 180, (Math.floor(mine[mine.length - 1][0] / 60) + 1) * 60); }
+  const span = z - a, maxS = Math.max(60, ...mine.map((c) => c[1]));
+  const hm = (m) => { const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(Math.floor(m % 60)).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
   $('s-title').textContent = `Llamadas hechas por ${REP}: ${mine.length}`;
-  $('track').className = 'track v';
-  $('track').innerHTML = mine.length ? Object.entries(H).map(([h, k]) => `<div class="vb" role="img" style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%;width:${(6000 / span).toFixed(2)}%" title="De ${hr(+h)} a ${hr(+h + 1)}: ${ll(k)}" aria-label="De ${hr(+h)} a ${hr(+h + 1)}: ${ll(k)}"><b>${k}</b><i style="height:${(k * px).toFixed(1)}px"></i></div>`).join('')
+  $('track').className = 'track';
+  const W = $('track').clientWidth || 800, min = Math.max(2, Math.min(4, 0.3 * W / (mine.length || 1)));   // thinner bars on busy days; always at the call's own time, overlapping is fine (user)
+  $('track').innerHTML = mine.length ? [...mine].sort((p, q) => q[1] - p[1]).map(([m, s]) => `<i class="vb" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(min, W * s / 60 / span).toFixed(1)}px;height:${(30 + 70 * Math.sqrt(s / maxS)).toFixed(0)}%" title="${hm(m)} · ${mmss(s)} min"></i>`).join('')
     : `<p class="empty">${VOL ? `${esc(REP)} no tiene llamadas hechas ${PF === 'todas' ? 'este día' : 'con este filtro'}.` : 'Sin datos de volumen para este día.'}</p>`;
   ticks(a, z);
-  $('legend').innerHTML = '<span class="mut">Cada barra: total de llamadas en esa hora</span>';
+  $('legend').innerHTML = '<span class="mut" style="white-space:normal">Cada barra es una llamada, contestada o no. Altura y ancho: duración de la llamada</span>';
 }
 function status() {
   const s = $('status'), d = $('dot');
