@@ -41,7 +41,7 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 #vbtn{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;min-height:36px;padding:5px 15px;background:#ffe45c;color:#0a2540;border:1px solid #ffe45c;border-radius:999px;transition:background .15s}#vbtn:hover{background:#fff0a0;border-color:#fff0a0}
 #vbtn.on{background:transparent;color:#ffe45c}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:13px;height:13px;fill:currentColor}
 .vb{position:absolute;bottom:0;border-radius:2px 2px 0 0;background:#1fa8ff}.vb:hover{background:#fff}
-.fm{position:absolute;bottom:0;width:8px;height:60px;min-height:0;padding:0;border:0;border-radius:3px 3px 0 0;background:#a06bff;box-shadow:0 0 0 1px var(--soft);z-index:1}.fm:hover{background:#c4a3ff}
+.fm{position:absolute;bottom:0;width:16px;height:60px;min-height:0;padding:0;border:0;border-radius:3px 3px 0 0;background:#a06bff;box-shadow:0 0 0 1px var(--soft);z-index:1}.fm:hover{background:#c4a3ff}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -65,7 +65,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .b.r{align-self:flex-start;background:#173f69}.b.p{align-self:flex-end;background:#2a3d52}
 .who{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px}
 .gente{display:flex;gap:16px;margin:0 0 10px;font-weight:600}.gente span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--g)}.g0{--g:#ffe45c}.g1{--g:#8fd3ff}.g2{--g:#ff9ad5}.g3{--g:#5fe0a4}.b.eq{align-self:flex-start;background:rgba(255,255,255,.05);border-left:4px solid var(--g)}.b.eq.der{align-self:flex-end;border-left:0;border-right:4px solid var(--g);background:#2a3d52}.gente .der{margin-left:auto}.b.eq small b{color:var(--g)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.b{max-width:92%}.panel{padding:14px}.dlg{padding:0}}
+@media(max-width:600px){table{font-size:13px}.fm{width:10px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.b{max-width:92%}.panel{padding:14px}.dlg{padding:0}}
 </style><script>
 /* Data: data.json next to this page, re-read every minute. Same calls as a small document db: doc(), collection(). */
 window.DB = (() => {
