@@ -41,6 +41,7 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 #vbtn{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;min-height:36px;padding:5px 15px;background:#ffe45c;color:#0a2540;border:1px solid #ffe45c;border-radius:999px;transition:background .15s}#vbtn:hover{background:#fff0a0;border-color:#fff0a0}
 #vbtn.on{background:transparent;color:#ffe45c}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:13px;height:13px;fill:currentColor}
 .vb{position:absolute;bottom:0;border-radius:2px 2px 0 0;background:#1fa8ff}.vb:hover{background:#fff}
+.fm{position:absolute;height:17px;min-height:0;min-width:5px;padding:0 6px;border:1.5px solid #19c3b2;border-radius:3px;background:#19c3b2;color:#0a2540;font-size:11.5px;font-weight:700;line-height:14px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fm.int{background:transparent;color:#7fe6da}.fm:hover{filter:brightness(1.2)}.fm.fino{padding:0}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -157,6 +158,19 @@ function render() {
     : `<tr><td colspan="7" class="empty">${db ? (mine.length ? 'Ninguna llamada con estos filtros.' : `Todavía no hay llamadas evaluadas de ${esc(REP)} para este día.`) : 'Cargando…'}</td></tr>`;
   status();
 }
+// Fathom meetings of the person and day (user, 2026-12-28): own rows above the calls, at their real time and length; solid = client, outline = internal
+const misJuntas = () => (MEETS || []).filter((r) => r.rep === REP && r.fecha === DAY).map((r) => { const [, h, m, x] = r.hora.match(/(\d+):(\d+) (\w)/); const a = (h % 12 + (x === 'p' ? 12 : 0)) * 60 + +m; return { r, a, z: a + r.min }; }).sort((p, q) => p.a - q.a);
+function juntas(js, a, span) {
+  const fin = [], W = $('track').clientWidth || 800; let h = '';
+  for (const j of js) {
+    let k = fin.findIndex((z) => z <= j.a); if (k < 0) k = fin.length; fin[k] = j.z;
+    const w = 100 * Math.max(0, Math.min(j.z, a + span) - j.a) / span, t = `Fathom · ${j.r.hora} · ${j.r.academia} · ${j.r.min} min`, fino = W * w / 100 < 40;
+    h += `<button class="fm${j.r.interna ? ' int' : ''}${fino ? ' fino' : ''}" data-m="${esc(j.r.id)}" style="left:${(100 * (j.a - a) / span).toFixed(2)}%;width:${w.toFixed(2)}%;top:${k * 20}px" title="${esc(t)}" aria-label="${esc(t)}">${fino ? '' : esc(j.r.academia)}</button>`;
+  }
+  $('track').style.height = 64 + (fin.length ? fin.length * 20 + 6 : 0) + 'px';
+  $('track').insertAdjacentHTML('beforeend', h);
+}
+const leyJuntas = (js) => [[0, 'con cliente'], [1, 'interna']].map(([i, l]) => [i, l, js.filter((j) => !!j.r.interna === !!i).length]).filter((x) => x[2]).map(([i, l, n]) => `<span><i class="sw" style="${i ? 'border:1.5px solid #19c3b2' : 'background:#19c3b2'}"></i>Reunión en Fathom, ${l} <b>${n}</b></span>`).join('');
 // hour marks under the strip; a, z: minutes of the day
 function ticks(a, z) {
   const span = z - a, tw = $('track').clientWidth || 800, step = Math.max(1, Math.ceil((span / 60) / (tw / 70)));
@@ -165,29 +179,30 @@ function ticks(a, z) {
 }
 // day strip 8:00–20:00, widened if a call falls outside
 function renderStrip(rows, cnt) {
-  const mins = rows.map((r) => mxMin(r.ts));
+  const js = misJuntas(), mins = [...rows.map((r) => mxMin(r.ts)), ...js.flatMap((j) => [j.a, j.z - 0.01])];
   const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
   const maxS = Math.max(60, ...rows.map((r) => r.seg || 0));
   $('track').className = 'track'; $('s-title').textContent = 'Llamadas evaluadas';
   $('track').innerHTML = rows.map((r) => { const m = mxMin(r.ts), t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' };
-    return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0)}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
-  ticks(a, z);
-  $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
+    return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(0.64 * (30 + 70 * Math.sqrt((r.seg || 0) / maxS))).toFixed(0)}px;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
+  juntas(js, a, span); ticks(a, z);
+  $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + leyJuntas(js) + '<span class="mut">Altura y ancho: duración de la llamada</span>';
 }
 // volume: every outgoing call in HubSpot of the person chosen, answered or not; one bar per call at its time, drawn like the graded ones
 function renderVol() {
   const mine = ((VOL || {})[REP] || []).filter((c) => PF === 'todas' || c[2] === PF);
+  const js = misJuntas(), ini = [...mine.map((c) => c[0]), ...js.map((j) => j.a)], fin = [...mine.map((c) => c[0]), ...js.map((j) => j.z - 0.01)];
   let a = 480, z = 1200;                                    // only the hours with calls (3 at least), so the bars spread out
-  if (mine.length) { a = Math.floor(mine[0][0] / 60) * 60; z = Math.max(a + 180, (Math.floor(mine[mine.length - 1][0] / 60) + 1) * 60); }
+  if (ini.length) { a = Math.floor(Math.min(...ini) / 60) * 60; z = Math.max(a + 180, (Math.floor(Math.max(...fin) / 60) + 1) * 60); }
   const span = z - a, maxS = Math.max(60, ...mine.map((c) => c[1]));
   const hm = (m) => { const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(Math.floor(m % 60)).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
   $('s-title').textContent = `Llamadas hechas por ${REP}: ${mine.length}`;
   $('track').className = 'track';
   const W = $('track').clientWidth || 800, min = Math.max(2, Math.min(4, 0.3 * W / (mine.length || 1)));   // thinner bars on busy days; always at the call's own time, overlapping is fine (user)
-  $('track').innerHTML = mine.length ? [...mine].sort((p, q) => q[1] - p[1]).map(([m, s]) => `<i class="vb" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(min, W * s / 60 / span).toFixed(1)}px;height:${(30 + 70 * Math.sqrt(s / maxS)).toFixed(0)}%" title="${hm(m)} · ${mmss(s)} min"></i>`).join('')
-    : `<p class="empty">${VOL ? `${esc(REP)} no tiene llamadas hechas ${PF === 'todas' ? 'este día' : 'con este filtro'}.` : 'Sin datos de volumen para este día.'}</p>`;
-  ticks(a, z);
-  $('legend').innerHTML = '<span class="mut" style="white-space:normal">Cada barra es una llamada, contestada o no. Altura y ancho: duración de la llamada</span>';
+  $('track').innerHTML = mine.length ? [...mine].sort((p, q) => q[1] - p[1]).map(([m, s]) => `<i class="vb" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(min, W * s / 60 / span).toFixed(1)}px;height:${(0.64 * (30 + 70 * Math.sqrt(s / maxS))).toFixed(0)}px" title="${hm(m)} · ${mmss(s)} min"></i>`).join('')
+    : js.length ? '' : `<p class="empty">${VOL ? `${esc(REP)} no tiene llamadas hechas ${PF === 'todas' ? 'este día' : 'con este filtro'}.` : 'Sin datos de volumen para este día.'}</p>`;
+  juntas(js, a, span); ticks(a, z);
+  $('legend').innerHTML = leyJuntas(js) + '<span class="mut" style="white-space:normal">Cada barra es una llamada, contestada o no. Altura y ancho: duración de la llamada</span>';
 }
 function status() {
   const s = $('status'), d = $('dot');
@@ -237,7 +252,7 @@ function openMeet(id) {
   if (location.hash !== '#m' + id) history.replaceState(null, '', '#m' + id);
 }
 const loadMeets = () => fetch('reuniones.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((d) => { MEETS = d.reuniones; MREV = d.revisado; renderMeets(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); }).catch(() => {});
+  .then((d) => { MEETS = d.reuniones; MREV = d.revisado; render(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); }).catch(() => {});
 function closeCall() { $('dlg').hidden = true; document.body.style.overflow = ''; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 function watchDay(f) {
   if (unsub) unsub(); DAY = f; ROWS = []; VOL = null; render(); clearTimeout(timer);
@@ -264,7 +279,7 @@ $('rep').addEventListener('change', (e) => { REP = e.target.value; history.repla
 $('prio').addEventListener('change', (e) => { PF = e.target.value; render(); });
 $('vbtn').addEventListener('click', () => { VON = !VON; $('vbtn').classList.toggle('on', VON); $('vtxt').textContent = VON ? 'Ver llamadas evaluadas' : 'Ver Actividad'; render(); });
 $('day').addEventListener('change', (e) => watchDay(e.target.value));
-const ro = new ResizeObserver(() => { if (ROWS.length || VON) render(); }); ro.observe($('track'));
+const ro = new ResizeObserver(() => { if (ROWS.length || VON || MEETS) render(); }); ro.observe($('track'));
 setInterval(status, 30000);
 render();
 DB.ready().then((d) => {
