@@ -36,8 +36,8 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 .ticks{position:relative;height:20px;font-size:12px;color:var(--muted)}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px}.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .shead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.shead b{font-weight:600}
-#vbtn{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:700;min-height:50px;padding:10px 22px;background:var(--sky);color:#0a2540;border:2px solid var(--sky);border-radius:6px}#vbtn:hover{background:#c4e8ff;border-color:#c4e8ff}
-#vbtn.on{background:transparent;color:var(--sky)}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:18px;height:18px;fill:currentColor}@media(max-width:600px){#vbtn{width:100%;justify-content:center}}
+#vbtn{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:700;min-height:50px;padding:10px 22px;background:#ffe45c;color:#0a2540;border:2px solid #ffe45c;border-radius:6px}#vbtn:hover{background:#fff0a0;border-color:#fff0a0}
+#vbtn.on{background:transparent;color:#ffe45c}#vbtn.on:hover{background:var(--soft2)}#vbtn svg{width:18px;height:18px;fill:currentColor}@media(max-width:600px){#vbtn{width:100%;justify-content:center}}
 .track.v{height:84px}.vb{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.vb i{width:14px;background:#8fd3ff;border-radius:3px 3px 0 0}.vb b{font-weight:600;font-size:12.5px;line-height:18px;font-variant-numeric:tabular-nums}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
@@ -89,7 +89,7 @@ window.DB = (() => {
 
 <div class="kpis" id="kpis"></div>
 
-<div class="strip"><div class="shead"><b id="s-title"></b><button id="vbtn" type="button" ><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="9" width="4" height="8" rx="1"/><rect x="7" y="2" width="4" height="15" rx="1"/><rect x="13" y="6" width="4" height="11" rx="1"/></svg><span id="vtxt">Ver llamadas hechas</span></button></div><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
+<div class="strip"><div class="shead"><b id="s-title"></b><button id="vbtn" type="button" ><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="9" width="4" height="8" rx="1"/><rect x="7" y="2" width="4" height="15" rx="1"/><rect x="13" y="6" width="4" height="11" rx="1"/></svg><span id="vtxt">Ver Actividad</span></button></div><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
 
 <h2>Llamadas del día</h2>
 <p class="note">La más reciente arriba. Haz clic en una llamada para ver la evaluación y la transcripción.</p>
@@ -259,7 +259,7 @@ document.addEventListener('keydown', (e) => {
 });
 $('rep').addEventListener('change', (e) => { REP = e.target.value; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP)); render(); });
 $('prio').addEventListener('change', (e) => { PF = e.target.value; render(); });
-$('vbtn').addEventListener('click', () => { VON = !VON; $('vbtn').classList.toggle('on', VON); $('vtxt').textContent = VON ? 'Ver llamadas evaluadas' : 'Ver llamadas hechas'; render(); });
+$('vbtn').addEventListener('click', () => { VON = !VON; $('vbtn').classList.toggle('on', VON); $('vtxt').textContent = VON ? 'Ver llamadas evaluadas' : 'Ver Actividad'; render(); });
 $('day').addEventListener('change', (e) => watchDay(e.target.value));
 const ro = new ResizeObserver(() => { if (ROWS.length || VON) render(); }); ro.observe($('track'));
 setInterval(status, 30000);
