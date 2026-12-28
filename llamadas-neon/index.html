@@ -35,6 +35,11 @@ button:focus-visible,select:focus-visible,tr[tabindex]:focus-visible,.mk:focus-v
 .mk{position:absolute;bottom:0;min-width:7px;border:0;padding:0;min-height:0;border-radius:3px 3px 0 0;box-shadow:0 0 0 1px var(--soft)}
 .ticks{position:relative;height:20px;font-size:12px;color:var(--muted)}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px}.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.shead b{font-weight:600}
+#vbtn[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky)}
+.track.v{height:170px}.vb{position:absolute;bottom:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%;padding:0 3px}.vb i{display:block}.vb b{font-weight:600;font-size:13px;text-align:center;line-height:20px;font-variant-numeric:tabular-nums}
+.v1{background:#8fd3ff}.v0{background:#557aa0}
+.vr{display:grid;grid-template-columns:5em 1fr;gap:10px;align-items:center;font-size:14px;margin-top:6px;color:var(--muted)}.vr.me{color:var(--fg);font-weight:600}.vr div{display:flex;align-items:center;font-variant-numeric:tabular-nums}.vr i{height:14px}.vr span{margin-left:8px}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .tw{background:var(--soft);border:1px solid var(--line);padding:6px 8px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -85,7 +90,7 @@ window.DB = (() => {
 
 <div class="kpis" id="kpis"></div>
 
-<div class="strip"><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div></div>
+<div class="strip"><div class="shead"><b id="s-title"></b><button id="vbtn" type="button" aria-pressed="false">Ver llamadas hechas</button></div><div class="track" id="track"></div><div class="ticks" id="ticks"></div><div class="legend" id="legend"></div><div id="vreps"></div></div>
 
 <h2>Llamadas del día</h2>
 <p class="note">La más reciente arriba. Haz clic en una llamada para ver la evaluación y la transcripción.</p>
@@ -98,6 +103,7 @@ window.DB = (() => {
 </section>
 
 <p class="note"><b>Prioridad</b>: el paso que sigue para la academia según la etapa de su negocio en HubSpot (debajo, en gris). Setup → Pago: Confirmación de continuidad. Pre-setup → Setup: Setup agendado o Prueba gratis activa. Interesado → Pre-setup: de Con interés a Interés confirmado. No-show → Reagenda: Reunión agendada cuya última reunión fue un no-show. Conversación → Interesado: En conversación. Solo aparecen llamadas grabadas de 10 segundos o más en las que hubo conversación.</p>
+<p class="note"><b>Llamadas hechas</b>: todas las llamadas salientes registradas en HubSpot, contestadas o no. Se ven con el botón de la gráfica; las cifras de arriba y la tabla siguen contando solo las evaluadas.</p>
 <p class="note"><b>Rechazo firme</b>: el prospecto dice que no. <b>Rechazo suave</b>: se intentó una hora más tarde el mismo día y el prospecto aun así lo dejó abierto. <b>No se propuso hora</b>: la llamada terminó sin siguiente paso y nunca se propuso ni se preguntó día u hora. <b>No se propuso una hora más tarde</b>: se preguntó cuándo o se propuso otro día, pero no se intentó más tarde el mismo día. <b>Cambio de horario</b>: no era la hora acordada y se fijó otra. <b>Recepción</b>: no se habló con quien decide (el guion no la cubre en la primera llamada). <b>Pasos del guion</b>: pasos cumplidos de los que aplican a esa llamada. Cada llamada se transcribe, se clasifica y se evalúa de forma automática unos minutos después de terminar; puede contener errores. Los nombres de personas se reemplazan por [nombre].</p>
 </div>
 
@@ -122,7 +128,7 @@ const dayLabel = (f) => { const [y, m, d] = f.split('-').map(Number); const w = 
 const mmss = (s) => s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const mxMin = (ts) => { const d = new Date(new Date(ts).getTime() - 6 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; };
 const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `el ${dayLabel(new Date(new Date(iso) - 6 * 3600e3).toISOString().slice(0, 10))}`; };
-let db = null, DAY = null, PF = 'todas', REPS = ['Daniela', 'Joel', 'Antonio'], REP = REPS.find((x) => x === new URLSearchParams(location.search).get('rep')) || REPS[0], ROWS = [], unsub = null, timer = null, EST = null;
+let db = null, DAY = null, PF = 'todas', REPS = ['Daniela', 'Joel', 'Antonio'], REP = REPS.find((x) => x === new URLSearchParams(location.search).get('rep')) || REPS[0], ROWS = [], VOL = null, VON = false, unsub = null, timer = null, EST = null;
 
 function render() {
   renderMeets();
@@ -143,21 +149,46 @@ function render() {
     ['Pasos del guion cumplidos', ap ? Math.round(100 * ok / ap) + '%' : '—', ap ? `${ok} de ${ap} pasos que aplican` : ''],
     ['Última llamada', last ? esc(last.hora) : '—', last ? esc(last.academia) : 'sin llamadas'],
   ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${s}</div></div>`).join('');
-  // day strip 8:00–20:00, widened if a call falls outside
-  const mins = rows.map((r) => mxMin(r.ts));
-  const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
-  const maxS = Math.max(60, ...rows.map((r) => r.seg || 0));
-  $('track').innerHTML = rows.map((r) => { const m = mxMin(r.ts), t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' };
-    return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0)}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
-  const tw = $('track').clientWidth || 800, step = Math.max(1, Math.ceil((span / 60) / (tw / 70)));
-  let tk = ''; for (let h = a / 60; h <= z / 60; h += step) tk += `<span style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%">${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}</span>`;
-  $('ticks').innerHTML = tk;
-  $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
+  if (VON) renderVol(); else renderStrip(rows, cnt);
   $('calls').innerHTML = n ? rows.map((r) => { const t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' }, fresh = r.evaluado && Date.now() - new Date(r.evaluado) < 15 * 60000;
     const pc = r.aplica ? r.cumple / r.aplica : null;
     return `<tr tabindex="0" data-id="${esc(r._id)}"><td class="num">${esc(r.hora)}${fresh ? '<span class="new">Nueva</span>' : ''}</td><td class="num">${mmss(r.seg)}</td><td>${esc(r.academia)}</td><td>${r.prioridad ? `<span class="pr">${P[r.prioridad]}</span>` : ''}${r.etapa ? `<small>${esc(r.etapa)}</small>` : ''}</td><td><span class="tag" style="background:${t.c}${DARK.includes(r.tipo) ? ';color:#fff' : ''}">${esc(t.l)}</span></td><td>${esc(r.detalle)}</td><td class="num ${pc == null ? 'mut' : pc >= 0.75 ? 'ok' : pc >= 0.5 ? 'warn' : 'bad'}">${r.aplica ? `${r.cumple} de ${r.aplica}` : '—'}</td></tr>`; }).join('')
     : `<tr><td colspan="7" class="empty">${db ? (mine.length ? 'Ninguna llamada con estos filtros.' : `Todavía no hay llamadas evaluadas de ${esc(REP)} para este día.`) : 'Cargando…'}</td></tr>`;
   status();
+}
+// hour marks under the strip; a, z: minutes of the day
+function ticks(a, z) {
+  const span = z - a, tw = $('track').clientWidth || 800, step = Math.max(1, Math.ceil((span / 60) / (tw / 70)));
+  let tk = ''; for (let h = a / 60; h <= z / 60; h += step) tk += `<span style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%">${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}</span>`;
+  $('ticks').innerHTML = tk;
+}
+// day strip 8:00–20:00, widened if a call falls outside
+function renderStrip(rows, cnt) {
+  const mins = rows.map((r) => mxMin(r.ts));
+  const a = Math.min(480, ...mins.map((m) => Math.floor(m / 60) * 60)), z = Math.max(1200, ...mins.map((m) => Math.ceil(m / 60 + 0.01) * 60)), span = z - a;
+  const maxS = Math.max(60, ...rows.map((r) => r.seg || 0));
+  $('track').className = 'track'; $('vreps').innerHTML = ''; $('s-title').textContent = 'Llamadas evaluadas';
+  $('track').innerHTML = rows.map((r) => { const m = mxMin(r.ts), t = T[r.tipo] || { l: r.tipo, c: '#9fb6cc' };
+    return `<button class="mk" data-id="${esc(r._id)}" style="left:${(100 * (m - a) / span).toFixed(2)}%;width:${Math.max(0.5, 100 * (r.seg / 60) / span).toFixed(2)}%;height:${(30 + 70 * Math.sqrt((r.seg || 0) / maxS)).toFixed(0)}%;background:${t.c}" title="${esc(r.hora)} · ${esc(r.academia)} · ${esc(t.l)} · ${mmss(r.seg)} min" aria-label="${esc(r.hora)}, ${esc(r.academia)}, ${esc(t.l)}"></button>`; }).join('');
+  ticks(a, z);
+  $('legend').innerHTML = TYPES.map(([k, l, c]) => `<span><i class="sw" style="background:${c}"></i>${l} <b>${cnt(k)}</b></span>`).join('') + '<span class="mut">Altura y ancho: duración de la llamada</span>';
+}
+// volume: every outgoing call in HubSpot, answered or not; one bar per hour, same scale for the three people
+function renderVol() {
+  const f = (p) => ((VOL || {})[p] || []).filter((c) => PF === 'todas' || c[2] === PF), all = REPS.flatMap(f), mine = f(REP);
+  const a = Math.min(480, ...all.map((c) => Math.floor(c[0] / 60) * 60)), z = Math.max(1200, ...all.map((c) => (Math.floor(c[0] / 60) + 1) * 60)), span = z - a;
+  const by = (l) => { const h = {}; for (const c of l) { const k = Math.floor(c[0] / 60); (h[k] = h[k] || [0, 0])[c[1]]++; } return h; };
+  const H = by(mine), max = Math.max(1, ...REPS.flatMap((p) => Object.values(by(f(p))).map((x) => x[0] + x[1]))), px = 146 / max;
+  const hr = (h) => `${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`, ll = (n) => `${n} llamada${n === 1 ? '' : 's'}`;
+  $('s-title').textContent = `Llamadas hechas por ${REP}: ${mine.length}`;
+  $('track').className = 'track v';
+  $('track').innerHTML = mine.length ? Object.entries(H).map(([h, [no, si]]) => `<div class="vb" role="img" style="left:${(100 * (h * 60 - a) / span).toFixed(2)}%;width:${(6000 / span).toFixed(2)}%" title="De ${hr(+h)} a ${hr(+h + 1)}: ${ll(no + si)}, ${si} de 10 s o más" aria-label="De ${hr(+h)} a ${hr(+h + 1)}: ${ll(no + si)}, ${si} de 10 segundos o más"><b>${no + si}</b><i class="v0" style="height:${(no * px).toFixed(1)}px"></i><i class="v1" style="height:${(si * px).toFixed(1)}px"></i></div>`).join('')
+    : `<p class="empty">${VOL ? `${esc(REP)} no tiene llamadas hechas ${PF === 'todas' ? 'este día' : 'con este filtro'}.` : 'Sin datos de volumen para este día.'}</p>`;
+  ticks(a, z);
+  const si = mine.filter((c) => c[1]).length, top = Math.max(1, ...REPS.map((p) => f(p).length));
+  $('legend').innerHTML = `<span><i class="sw v1"></i>Grabadas de 10 s o más <b>${si}</b></span><span><i class="sw v0"></i>No contestadas o de menos de 10 s <b>${mine.length - si}</b></span>`;
+  $('vreps').innerHTML = `<h3>Total del día por persona</h3>` + REPS.map((p) => { const l = f(p), s = l.filter((c) => c[1]).length, w = (n) => `width:${(85 * n / top).toFixed(1)}%`;
+    return `<div class="vr${p === REP ? ' me' : ''}">${esc(p)}<div><i class="v1" style="${w(s)}"></i><i class="v0" style="${w(l.length - s)}"></i><span>${l.length}</span></div></div>`; }).join('');
 }
 function status() {
   const s = $('status'), d = $('dot');
@@ -210,13 +241,15 @@ const loadMeets = () => fetch('reuniones.json?t=' + Date.now(), { cache: 'no-sto
   .then((d) => { MEETS = d.reuniones; MREV = d.revisado; renderMeets(); if (location.hash.startsWith('#m')) openMeet(location.hash.slice(2)); }).catch(() => {});
 function closeCall() { $('dlg').hidden = true; document.body.style.overflow = ''; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 function watchDay(f) {
-  if (unsub) unsub(); DAY = f; ROWS = []; render(); clearTimeout(timer);
+  if (unsub) unsub(); DAY = f; ROWS = []; VOL = null; render(); clearTimeout(timer);
   timer = setTimeout(() => { $('status').textContent = 'No se pueden leer los datos todavía; puede estar desactualizado.'; }, 10000);
-  unsub = db.collection('llamadas').where('fecha', '==', f).onSnapshot((snap) => {
+  const uv = db.doc('volumen/' + f).onSnapshot((s) => { VOL = s.exists ? s.data() : null; if (VON) render(); });
+  const uc = db.collection('llamadas').where('fecha', '==', f).onSnapshot((snap) => {
     if (!snap.metadata.fromCache) clearTimeout(timer);
     ROWS = snap.docs.map((d) => ({ ...d.data(), _id: d.id })); render();
     const h = location.hash.slice(2); if (h && $('dlg').hidden && ROWS.some((r) => r._id === h)) openCall(h);
   }, () => { clearTimeout(timer); $('status').textContent = 'Se perdió la conexión con los datos. Recarga la página.'; });
+  unsub = () => { uv(); uc(); };
 }
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-id]'); if (el) return openCall(el.dataset.id);
@@ -230,8 +263,9 @@ document.addEventListener('keydown', (e) => {
 });
 $('rep').addEventListener('change', (e) => { REP = e.target.value; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP)); render(); });
 $('prio').addEventListener('change', (e) => { PF = e.target.value; render(); });
+$('vbtn').addEventListener('click', () => { VON = !VON; $('vbtn').setAttribute('aria-pressed', VON); render(); });
 $('day').addEventListener('change', (e) => watchDay(e.target.value));
-const ro = new ResizeObserver(() => { if (ROWS.length) render(); }); ro.observe($('track'));
+const ro = new ResizeObserver(() => { if (ROWS.length || VON) render(); }); ro.observe($('track'));
 setInterval(status, 30000);
 render();
 DB.ready().then((d) => {
