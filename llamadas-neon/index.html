@@ -92,7 +92,7 @@ window.DB = (() => {
 
 <section id="m-sec" hidden>
 <h2 id="m-title">Reuniones grabadas en Fathom</h2>
-<p class="note">Reuniones del día elegido. No se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión con un cliente para leerla; de las internas solo se muestra el tema. <span id="m-rev"></span></p>
+<p class="note">Reuniones del día elegido. No se evalúan ni cuentan en las cifras de llamadas. Haz clic en una reunión para leerla; de la mayoría de las internas solo se muestra el tema. <span id="m-rev"></span></p>
 <div class="tw"><table class="stack"><thead><tr><th>Hora</th><th>Duración</th><th>Academia</th><th>Etapa en HubSpot</th><th>Detalle</th></tr></thead><tbody id="meets"></tbody></table></div>
 </section>
 
@@ -197,10 +197,10 @@ function openMeet(id) {
   if (r.rep !== REP) { REP = r.rep; history.replaceState(null, '', '?rep=' + encodeURIComponent(REP) + location.hash); render(); }
   if (r.fecha !== DAY) { watchDay(r.fecha); $('day').value = r.fecha; }
   $('panel').innerHTML = `<div class="phead"><div><p class="note" style="margin:0">Reunión · ${esc(dayLabel(r.fecha))}, ${esc(r.hora)} · ${r.min} min · ${esc(r.rep)}</p><h2 id="d-title">${esc(r.academia)}</h2></div><button id="close">Cerrar</button></div>
-  ${r.interna ? '' : '<div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>'}
+  ${r.interna ? (r.turnos.length ? '<div class="flag">Fathom decide quién habla y se equivoca seguido: algunas frases están a nombre de otra persona.</div>' : '') : '<div class="flag">Fathom decide quién habla y se equivoca seguido: hay frases del equipo de Atenai marcadas como del cliente, y al revés.</div>'}
   ${r.detalle ? `<h3>Detalle</h3><p>${esc(r.detalle)}</p>` : ''}
-  ${r.interna ? '<p class="note">Es una reunión interna del equipo: su transcripción no se publica.</p>' : `<h3>Transcripción</h3><div class="who"><span>Atenai</span><span>Cliente</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${x.who === 'Cliente' ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
-  <p class="note">Transcripción automática de Fathom; puede contener errores. Los nombres de clientes, datos de contacto y comentarios personales o internos están ocultos.</p>`}`;
+  ${r.interna && !r.turnos.length ? '<p class="note">Es una reunión interna del equipo: su transcripción no se publica.</p>' : `<h3>Transcripción</h3><div class="who"><span>${r.interna ? esc(r.rep) : 'Atenai'}</span><span>${r.interna ? 'Resto del equipo' : 'Cliente'}</span></div><div class="chat">${r.turnos.map((x) => `<div class="b ${(r.interna ? x.who !== r.rep : x.who === 'Cliente') ? 'p' : 'r'}"><small>${mmss(x.t)} · ${esc(x.who)}</small>${esc(x.x)}</div>`).join('')}</div>
+  <p class="note">Transcripción automática de Fathom; puede contener errores. ${r.interna ? 'Los nombres de otras personas y los comentarios personales están ocultos.' : 'Los nombres de clientes, datos de contacto y comentarios personales o internos están ocultos.'}</p>`}`;
   $('dlg').hidden = false; $('dlg').scrollTop = 0; document.body.style.overflow = 'hidden'; $('close').focus();
   if (location.hash !== '#m' + id) history.replaceState(null, '', '#m' + id);
 }
